@@ -86,10 +86,27 @@ export const AOSP_FLOATING_TOOLBAR_TOKENS = {
   ContainerTrailingSpace: 8,
 } as const;
 
+/**
+ * LoadingIndicatorTokens.kt (VERSION 41.1.19) + LoadingIndicator.kt 私有常量。
+ * 颜色：Primary / OnPrimaryContainer / PrimaryContainer；容器形状 CornerFull。
+ */
 export const AOSP_LOADING_INDICATOR_TOKENS = {
   ActiveSize: 38,
   ContainerWidth: 48,
   ContainerHeight: 48,
+  /** LoadingIndicator.kt L707 */
+  MorphIntervalMs: 650,
+  /** LoadingIndicator.kt L706 —— 360° / 4666ms 匀速全局旋转 */
+  GlobalRotationDurationMs: 4666,
+  /** L408 spring(dampingRatio = 0.6f, stiffness = 200f, visibilityThreshold = 0.1f) */
+  MorphSpringStiffness: 200,
+  MorphSpringDampingRatio: 0.6,
+  QuarterRotationDeg: 90,
+  FullRotationDeg: 360,
+  /** L579 ActiveIndicatorScale = IndicatorSize / min(ContainerW, ContainerH) */
+  ActiveIndicatorScale: 38 / 48,
+  /** 7 形状含 Pill（MDC LoadingIndicatorDrawingDelegate.java L134-143 逐值一致） */
+  IndeterminateShapeCount: 7,
 } as const;
 
 export const AOSP_WAVY_PROGRESS_TOKENS = {

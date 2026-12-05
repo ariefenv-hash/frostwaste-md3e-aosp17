@@ -130,3 +130,36 @@ PULL 跟手直达 / RECEDE 跑弹簧、静止 140ms 抬手；静止不写 transf
 未动：`AospSlider` overDrag（旧版本就有）、其余 70 文件、全部玩法与真源资产。
 校验：esbuild 解析 + `node --check` 通过；改后单次滚轮 +2.56%、极限 +5.67%，
 与原版逐值一致；ζ=0.98 回弹零过冲。详见 `触底拉伸校准说明.md`。
+
+
+---
+
+## 第 4 轮 · 多重几何形变加载器按原码校准
+
+用户反馈「多重几何图形形变加在圈做得不标准」。对象：设置页「关于」的
+`AospLoadingIndicator`（48dp 圆形容器 + 7 形状依次形变）与 `MaterialShapes.ts`。
+
+真源层级：AOSP17 platform 不含此组件（属 AndroidX / MDC 原生库），故取**原生
+Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1.19 /
+`LoadingIndicatorDrawingDelegate.java` / `LoadingIndicatorAnimatorDelegate.java` /
+`MaterialShapes.java`），非官方 Web 文档、未用 Web 曲线表。
+
+| 项 | 真源 | 改前 |
+|---|---|---|
+| 形状 | **7** 个含 `Pill`，circular morph | **6** 个，缺 Pill |
+| 几何 | MDC 顶点 + CornerRounding 圆角 + `normalize(radial=true)` | 余弦波自造近似，无归一化 |
+| Morph | `androidx.graphics.shapes.Morph` 逐角对齐 | 数组下标硬 lerp，起点不一致会打转 |
+| 缓动 | `spring(200, 0.6, visThreshold 0.1)` | `1-(1-x)³`，55% 就归 1 |
+| 旋转 | `progress×90 + rotationTarget(+90/步) + 360°/4666ms` | `tick×72°/s` 匀速 |
+| 缩放 | `calculateScaleFactor × 38/48` | 写死 34 / 42 |
+
+**处置**（3 文件）：`MaterialShapes.ts` 逐值照抄 MDC 形状构造与圆角、径向归一化、
+统一角度网格 72 点重采样（Morph = r(θ) 插值）、补 `calculateShapeScaleFactor()` 与 Pill；
+`AospLoadingIndicator.tsx` 按 spring(200,0.6) 积分 / 650ms 切形状 / 90° 阶跃 /
+4666ms 全局旋转 / coerced progress + bounce 缩放 / reduced 静态帧；
+`aospTokens.ts` 补齐 650 / 4666 / 200 / 0.6 / 90 / 360 / 38÷48 / 7 常量。
+其余 68 文件、玩法、依赖未动。
+
+校验：esbuild + `node --check` 通过；11 形状 72 点且 r≤1.001；7 段 morph 径向差
+0.044–0.265；中间帧最大跳变 5.51px；scaleFactor 0.7082 × 0.7917 = 0.5606。
+详见 `形变加载器校准说明.md`。
