@@ -44,3 +44,15 @@ npm run build                    # dist/，base './' 适配 Pages 子路径
 ```
 
 push `main` 由 `.github/workflows/deploy-pages.yml` 构建并把 `dist/` 推到 `gh-pages`。
+
+## 白屏根因修复（实测抓到）
+
+CI 产物在手机 390 / 桌面 1280 无头 Chromium 下 `#root` 为空、canvas 0、按钮 0，
+控制台 `Cannot read properties of null (reading 'contrast')`。
+
+链路：`useAospTheme()` 在组件初始化期调 `readThemeSnapshot()` →
+`T.contrastText()` → `T.canvas.contrast`；而 `T.canvas` 只在 `T.build()` 里赋值，
+`FW.boot()` 又在 React `useEffect` 之后才执行 → 首帧必崩。
+
+修复：`theme.js` 的 `contrastText()` 对 `T.canvas` 做空值防御并返回占位对比度，
+`aospTokens.ts` 的 `readThemeSnapshot()` 再包一层安全取值。修复后两档视口正常渲染。

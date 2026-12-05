@@ -33,3 +33,15 @@
 上一轮核对稿里的 Web conversion table（`1.67` / `1.21` 过冲曲线）在本仓**不落地**：
 它是浏览器端「用曲线模拟弹簧」的等效近似，按全局基准铁律降为实现旁证。
 本仓弹簧真值仍以 `AOSP_EXPRESSIVE_MOTION` 的 stiffness/dampingRatio 为准。
+
+## 白屏根因修复（实测抓到）
+
+CI 产物在手机 390 / 桌面 1280 无头 Chromium 下 `#root` 为空、canvas 0、按钮 0，
+控制台 `Cannot read properties of null (reading 'contrast')`。
+
+链路：`useAospTheme()` 在组件初始化期调 `readThemeSnapshot()` →
+`T.contrastText()` → `T.canvas.contrast`；而 `T.canvas` 只在 `T.build()` 里赋值，
+`FW.boot()` 又在 React `useEffect` 之后才执行 → 首帧必崩。
+
+修复：`theme.js` 的 `contrastText()` 对 `T.canvas` 做空值防御并返回占位对比度，
+`aospTokens.ts` 的 `readThemeSnapshot()` 再包一层安全取值。修复后两档视口正常渲染。

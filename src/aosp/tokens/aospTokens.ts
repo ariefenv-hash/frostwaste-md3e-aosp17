@@ -207,7 +207,10 @@ function readThemeSnapshot(): ThemeSnapshot {
     onlineFonts: s.onlineFonts !== false,
     reducedOverride: !!s.reducedOverride,
     tokens: (T && T.tokens) || null,
-    contrastText: T && T.contrastText ? T.contrastText() : 'Primary 4.5+:1',
+    contrastText: (() => {
+      try { return T && T.contrastText ? T.contrastText() : 'Primary 4.5+:1'; }
+      catch { return 'Primary 4.5+:1'; }
+    })(),
   };
 }
 

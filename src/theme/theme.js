@@ -290,7 +290,12 @@
     };
   };
   T.contrastText = () => {
-    const c = T.canvas.contrast;
+    /* FW.boot() 在 React useEffect 之后才跑，组件初始化时 T.canvas 尚未构建。
+       旧实现直接读 T.canvas.contrast → null.contrast → React 挂载中断 → 白屏。 */
+    const c = T.canvas && T.canvas.contrast;
+    if (!c || typeof c.primary !== 'number') {
+      return 'Primary 4.5+:1 · Container 4.5+:1 · Surface 4.5+:1';
+    }
     return 'Primary ' + c.primary.toFixed(2) + ':1 · Container ' + c.container.toFixed(2)
       + ':1 · Surface ' + c.surface.toFixed(2) + ':1';
   };
