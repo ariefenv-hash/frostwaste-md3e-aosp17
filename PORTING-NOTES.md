@@ -98,3 +98,35 @@ CI 产物在手机 390 / 桌面 1280 无头 Chromium 下 `#root` 为空、canvas
 
 全量闸：模板残留 0、自创过冲 0、CSS 渐变 0、近似空壳 0、16dp 变体注释 0、
 `node --check` 全部 .js 通过。
+
+
+---
+
+## 第 3 轮 · 触底拉伸按原码校准
+
+用户反馈「触底拉伸比原版夸张许多」。核实：`AospStretchList.tsx` 是新版包**新增**的组件
+（176 行），不在第 2 轮的退化清单里，故第 2 轮原样保留 —— 属漏网项。
+
+对照 `graphite-workshop-v3` 的 `Md3StretchContainer(mode='scroll')`
+（其 `EdgeEffect.ts` 为 `android-17.0.0_r1` TYPE_STRETCH 逐值移植），差异：
+
+| 项 | 原版 scroll 档 | 改前 |
+|---|---|---|
+| 输入 | `deltaPx / height` | 常数 0.00028 / 0.00075，与高度无关 |
+| 曲线 | `dampStretchVector` 非线性压缩 | 线性累加 + 每帧硬追 45%，一拉到底 |
+| 视觉上限 | **+5.67%** | **+9.38%** + 2.38px 平移 |
+| 位移 | 0（仅 scaleY 锚点） | `translateY = stretch × 28` |
+| 回弹 | ω24.657 / ζ0.98 近临界 | `SpringDefaultSpatial {380, 0.8}` 欠阻尼回晃 |
+| 静止 | 不写 transform / will-change | 恒写 |
+
+同样 4 次 100px 滚轮：原版 `scaleY=1.0521`(+5.21%)，改前 `1.0938`(+9.38%)，**1.80×**。
+
+**处置**（只改 1 个组件，无架构变更）：引入 AOSP `EDGE_EFFECT` 常量与
+`dampStretchVector()`；输入改回 `deltaPx / max(120, clientHeight)`；`maxStretch` 语义
+改回真源 `distance` 上限（默认 1）；视觉改回 `1 + |vec|×1.35 + dist×1.35×0.01`，
+删掉 `translateY` 与滚动速度项；回弹改 `{stiffness: ω², dampingRatio: 0.98}`；
+PULL 跟手直达 / RECEDE 跑弹簧、静止 140ms 抬手；静止不写 transform。
+
+未动：`AospSlider` overDrag（旧版本就有）、其余 70 文件、全部玩法与真源资产。
+校验：esbuild 解析 + `node --check` 通过；改后单次滚轮 +2.56%、极限 +5.67%，
+与原版逐值一致；ζ=0.98 回弹零过冲。详见 `触底拉伸校准说明.md`。

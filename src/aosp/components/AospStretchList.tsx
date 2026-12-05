@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  AOSP_EXPRESSIVE_MOTION,
   SpringState,
   stepAospSpring,
   useAospTheme,
@@ -8,18 +7,52 @@ import {
 
 export interface AospStretchListProps
   extends React.HTMLAttributes<HTMLDivElement> {
+  /** 与 AOSP EdgeEffect 的 distance 上限同义（0..1），默认 1；不是缩放增量。 */
   maxStretch?: number;
   children: React.ReactNode;
 }
 
 /**
- * Port of Android 12–17 EdgeEffect overscroll stretch & MD3E spring list elasticity.
- * - Wheel / touch / drag overscroll at top or bottom edge applies GPU scaleY stretch
- *   anchored at the pulled edge, rebounding via SpringDefaultSpatial.
- * - Subtle scroll-velocity expansion gives lists tactile MD3 Expressive weight.
+ * Port of AOSP android-17.0.0_r1 frameworks/base EdgeEffect.java (TYPE_STRETCH)，
+ * 与 graphite-workshop-v3 的 Md3StretchContainer(mode='scroll') 同一套真源档位：
+ * - onPullDistance(deltaPx / height) → distance(0..1)，输入与容器高度挂钩
+ * - dampStretchVector 非线性压缩：LINEAR 0.016 / EXP 0.016 / SCROLL_DIST 0.33
+ * - scaleY = 1 + |stretchVec| * 1.35 + distance * 1.35 * 0.01，视觉上限 ≈ +5.7%
+ * - 回弹 ω=24.657 / ζ=0.98 近临界阻尼；静止 140ms 视为抬手
+ * - 只有 scaleY 锚点拉伸，无 translateY 位移；静止不写 transform / will-change
+ *
+ * 与 pull 档（木料仓「拽得动」，k=4.2）刻意区分：列表滚动只应「轻轻弹一下」。
  */
+const EDGE_EFFECT = {
+  LINEAR_STRETCH_INTENSITY: 0.016,
+  EXP_STRETCH_INTENSITY: 0.016,
+  SCROLL_DIST_AFFECTED_BY_EXP_STRETCH: 0.33,
+  NATURAL_FREQUENCY: 24.657,
+  DAMPING_RATIO: 0.98,
+} as const;
+
+/** scroll 档视觉强度（pull 档为 4.2，本组件只服务列表/对话框滚动）。 */
+const SCROLL_INTENSITY = 1.35;
+
+/** SpringSimulation.kt 的 k = ω²，c = 2ζ√k；ζ=0.98 近临界，不来回晃。 */
+const EDGE_SPRING = {
+  stiffness: EDGE_EFFECT.NATURAL_FREQUENCY * EDGE_EFFECT.NATURAL_FREQUENCY,
+  dampingRatio: EDGE_EFFECT.DAMPING_RATIO,
+};
+
+/** AOSP EdgeEffect.dampStretchVector：越拉越难拉，杜绝「一拉就到底」。 */
+function dampStretchVector(distance: number): number {
+  const sign = distance >= 0 ? 1 : -1;
+  const abs = Math.min(1, Math.abs(distance));
+  const linearPart = EDGE_EFFECT.LINEAR_STRETCH_INTENSITY * abs;
+  const expScale = Math.E / EDGE_EFFECT.SCROLL_DIST_AFFECTED_BY_EXP_STRETCH;
+  const expPart =
+    EDGE_EFFECT.EXP_STRETCH_INTENSITY * (1 - Math.exp(-abs * expScale));
+  return sign * (linearPart + expPart);
+}
+
 export const AospStretchList: React.FC<AospStretchListProps> = ({
-  maxStretch = 0.085,
+  maxStretch = 1,
   className = '',
   style,
   children,
@@ -27,16 +60,12 @@ export const AospStretchList: React.FC<AospStretchListProps> = ({
 }) => {
   const theme = useAospTheme();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [stretch, setStretch] = useState(0); // >0 = top pull, <0 = bottom pull
-  const [scrollVel, setScrollVel] = useState(0);
-
+  // 带符号 distance：>0 触顶（origin top），<0 触底（origin bottom）
+  const [distance, setDistance] = useState(0);
   const springRef = useRef<SpringState>({ value: 0, velocity: 0, target: 0 });
-  const velRef = useRef(0);
-  const lastScrollTop = useRef(0);
-  const lastScrollTime = useRef(performance.now());
   const rafRef = useRef<number>(0);
-  const wheelDecayRef = useRef<number>(0);
-  const touchStartY = useRef<number | null>(null);
+  const releaseTimerRef = useRef<number>(0);
+  const touchLastY = useRef<number | null>(null);
 
   const kickSpring = () => {
     if (rafRef.current) return;
@@ -44,20 +73,9 @@ export const AospStretchList: React.FC<AospStretchListProps> = ({
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
-      const moving = stepAospSpring(
-        springRef.current,
-        dt,
-        AOSP_EXPRESSIVE_MOTION.SpringDefaultSpatial,
-        0.0008
-      );
-      velRef.current *= Math.pow(0.08, dt);
-      const vDone = Math.abs(velRef.current) < 0.002;
-      if (vDone) velRef.current = 0;
-
-      setStretch(springRef.current.value);
-      setScrollVel(velRef.current);
-
-      if (moving || !vDone) {
+      const moving = stepAospSpring(springRef.current, dt, EDGE_SPRING, 0.0008);
+      setDistance(springRef.current.value);
+      if (moving) {
         rafRef.current = requestAnimationFrame(tick);
       } else {
         rafRef.current = 0;
@@ -69,85 +87,87 @@ export const AospStretchList: React.FC<AospStretchListProps> = ({
   useEffect(() => {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      if (wheelDecayRef.current) window.clearTimeout(wheelDecayRef.current);
+      if (releaseTimerRef.current) window.clearTimeout(releaseTimerRef.current);
     };
   }, []);
 
   const enabled = theme.stretch && !theme.reducedOverride;
 
-  const applyPull = (delta: number) => {
+  /** deltaPx 为像素增量（触顶为正 / 触底为负），按真源除以容器高度。 */
+  const applyPull = (deltaPx: number) => {
     if (!enabled) return;
-    const cur = springRef.current.target;
-    const next = Math.max(-maxStretch, Math.min(maxStretch, cur + delta));
+    const el = scrollRef.current;
+    if (!el) return;
+    const h = Math.max(120, el.clientHeight);
+    const cur = springRef.current.value;
+    const next = Math.max(-maxStretch, Math.min(maxStretch, cur + deltaPx / h));
+    // PULL 期间跟手直达，不跑弹簧；RECEDE 才由弹簧收敛（EdgeEffect 状态机）
+    springRef.current.value = next;
     springRef.current.target = next;
-    springRef.current.value = springRef.current.value + (next - springRef.current.value) * 0.45;
-    setStretch(springRef.current.value);
-    kickSpring();
+    springRef.current.velocity = 0;
+    setDistance(next);
+    // 静止 140ms 视为抬手，触发回弹
+    if (releaseTimerRef.current) window.clearTimeout(releaseTimerRef.current);
+    releaseTimerRef.current = window.setTimeout(releasePull, 140);
   };
 
   const releasePull = () => {
+    if (releaseTimerRef.current) {
+      window.clearTimeout(releaseTimerRef.current);
+      releaseTimerRef.current = 0;
+    }
     springRef.current.target = 0;
+    springRef.current.velocity = 0;
     kickSpring();
   };
+
+  const edgeAt = (el: HTMLDivElement) => ({
+    atTop: el.scrollTop <= 1,
+    atBottom: el.scrollTop + el.clientHeight >= el.scrollHeight - 2,
+  });
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (!enabled) return;
     const el = scrollRef.current;
     if (!el) return;
-    const atTop = el.scrollTop <= 1;
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+    const { atTop, atBottom } = edgeAt(el);
     if ((atTop && e.deltaY < 0) || (atBottom && e.deltaY > 0)) {
-      const pull = Math.sign(-e.deltaY) * Math.min(0.028, Math.abs(e.deltaY) * 0.00028);
-      applyPull(pull);
-      if (wheelDecayRef.current) window.clearTimeout(wheelDecayRef.current);
-      wheelDecayRef.current = window.setTimeout(releasePull, 90);
+      applyPull(-e.deltaY);
     }
-  };
-
-  const handleScroll = () => {
-    if (!enabled) return;
-    const el = scrollRef.current;
-    if (!el) return;
-    const now = performance.now();
-    const dt = Math.max(8, now - lastScrollTime.current);
-    const dy = el.scrollTop - lastScrollTop.current;
-    lastScrollTop.current = el.scrollTop;
-    lastScrollTime.current = now;
-    const v = Math.max(-0.025, Math.min(0.025, (dy / dt) * 0.012));
-    velRef.current = v;
-    setScrollVel(v);
-    kickSpring();
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (!enabled || !e.touches[0]) return;
-    touchStartY.current = e.touches[0].clientY;
+    touchLastY.current = e.touches[0].clientY;
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!enabled || touchStartY.current === null || !e.touches[0]) return;
+    if (!enabled || touchLastY.current === null || !e.touches[0]) return;
     const el = scrollRef.current;
     if (!el) return;
     const y = e.touches[0].clientY;
-    const dy = y - touchStartY.current;
-    touchStartY.current = y;
-    const atTop = el.scrollTop <= 1;
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+    const dy = y - touchLastY.current;
+    touchLastY.current = y;
+    const { atTop, atBottom } = edgeAt(el);
     if ((atTop && dy > 0) || (atBottom && dy < 0)) {
-      applyPull(dy * 0.00075);
+      applyPull(dy);
     }
   };
 
-  const absStretch = Math.abs(stretch);
-  const scaleY = 1 + absStretch + Math.abs(scrollVel) * 0.35;
-  const translateY = stretch * 28;
-  const origin = stretch >= 0 ? 'top center' : 'bottom center';
+  const absDistance = Math.min(1, Math.abs(distance));
+  const stretchVec = dampStretchVector(distance);
+  const scaleY =
+    1 +
+    Math.abs(stretchVec) * SCROLL_INTENSITY +
+    absDistance * SCROLL_INTENSITY * 0.01;
+  const origin = distance >= 0 ? '50% 0%' : '50% 100%';
+  // 静止时不写 transform / will-change，避免无谓创建 containing block
+  const stretched = enabled && scaleY > 1.0005;
 
   return (
     <div
       ref={scrollRef}
       onWheel={handleWheel}
-      onScroll={handleScroll}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={releasePull}
@@ -160,13 +180,15 @@ export const AospStretchList: React.FC<AospStretchListProps> = ({
       {...rest}
     >
       <div
-        style={{
-          transformOrigin: origin,
-          transform: enabled
-            ? `translate3d(0, ${translateY.toFixed(2)}px, 0) scaleY(${scaleY.toFixed(4)})`
-            : undefined,
-          willChange: enabled ? 'transform' : undefined,
-        }}
+        style={
+          stretched
+            ? {
+                transform: `scaleY(${scaleY.toFixed(4)})`,
+                transformOrigin: origin,
+                willChange: 'transform',
+              }
+            : {}
+        }
       >
         {children}
       </div>
