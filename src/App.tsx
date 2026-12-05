@@ -1,0 +1,83 @@
+import React, { useEffect, useState } from 'react';
+import { AospSnackbarStack } from './aosp';
+import { HudOverlay } from './components/HudOverlay';
+import { GameModals } from './components/GameModals';
+import { SettingsModal } from './components/SettingsModal';
+
+function readUiSnapshot() {
+  const FW = (window as any).FW;
+  if (FW && FW.UI && FW.UI.getSnapshot) {
+    return FW.UI.getSnapshot();
+  }
+  return {
+    version: 0,
+    modal: 'start',
+    started: false,
+    over: false,
+    paused: true,
+    hasSave: false,
+    newBest: false,
+    muted: false,
+    hud: {
+      time: 0,
+      timeFmt: '00:00',
+      kills: 0,
+      bossDown: 0,
+      score: 0,
+      best: 0,
+      crystals: 0,
+      biome: '猎户臂外缘',
+      pos: '0, 0',
+      hp: 100,
+      hpMax: 100,
+      shield: 0,
+      shieldMax: 70,
+      dashCd: 0,
+      dashCdMax: 2.4,
+      nextBossFmt: '01:15',
+      nextBossProg: 0,
+      bossPending: 0,
+      lastConversion: '',
+      frames: [],
+    },
+    logs: [],
+    toasts: [],
+    sel: { frame: 0, slot: 'c' },
+    tab: 'assemble',
+    game: (FW && FW.Game) || {},
+  };
+}
+
+export default function App() {
+  const [snapshot, setSnapshot] = useState(readUiSnapshot);
+
+  useEffect(() => {
+    const FW = (window as any).FW;
+    let unsub: (() => void) | undefined;
+    if (FW && FW.UI && FW.UI.subscribe) {
+      unsub = FW.UI.subscribe((next: any) => setSnapshot(next));
+    }
+    if (FW && FW.boot) {
+      FW.boot();
+      setSnapshot(readUiSnapshot());
+    }
+    return () => {
+      if (unsub) unsub();
+    };
+  }, []);
+
+  return (
+    <div className="relative w-full h-full overflow-hidden">
+      <div id="wallpaperLayer" aria-hidden="true" />
+      <canvas id="game" className="fixed inset-0 z-10 block w-full h-full" />
+
+      <HudOverlay snapshot={snapshot} />
+      <GameModals snapshot={snapshot} />
+      <SettingsModal
+        open={snapshot.modal === 'settings'}
+        onClose={() => (window as any).FW?.UI?.closeModal()}
+      />
+      <AospSnackbarStack items={snapshot.toasts || []} />
+    </div>
+  );
+}

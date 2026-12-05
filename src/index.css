@@ -1,0 +1,154 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --m3e-font-scale: 1;
+  --m3e-shape-scale: 1;
+  --m3e-motion-scale: 1;
+  --m3e-contrast: 0;
+  --m3e-outline-boost: 0;
+  --m3e-wallpaper-blur: 18px;
+  --m3e-wallpaper-dim: 0.72;
+
+  --md-sys-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.10);
+  --md-sys-elevation-2: 0 1px 3px rgba(0, 0, 0, 0.12);
+  --md-sys-elevation-3: 0 2px 6px rgba(0, 0, 0, 0.14);
+
+  --font-display: "PingFang SC", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --font-body: "LXGW WenKai", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--md-sys-color-surface-container-lowest, #080d12);
+  color: var(--md-sys-color-on-surface, #e3f0f4);
+  font-family: var(--font-body);
+  font-size: calc(14px * var(--m3e-font-scale, 1));
+  user-select: none;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wallpaper backing layer controlled by FW.DynamicColor.applyWallpaper */
+#wallpaperLayer {
+  position: fixed;
+  inset: -24px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background-image: var(--m3e-wallpaper, none);
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--m3e-wallpaper-blur, 18px));
+  transition: opacity 280ms ease;
+}
+
+#wallpaperLayer.has-wallpaper {
+  opacity: calc(1 - var(--m3e-wallpaper-dim, 0.72));
+}
+
+/* Canvas ripple overlay spawned by src/theme/ripple.js (WebGL2 RippleShader) */
+.m3e-ripple-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Material 3 State Layer */
+.aosp-state-layer {
+  background-color: currentColor;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.aosp-btn:hover > .aosp-state-layer {
+  opacity: 0.08;
+}
+
+.aosp-btn:focus-visible > .aosp-state-layer {
+  opacity: 0.12;
+}
+
+/* M3 Scrollbars */
+.aosp-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.aosp-scroll::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--md-sys-color-outline) 45%, transparent);
+  border-radius: 9999px;
+}
+
+/* AOSP android-17.0.0_r1 · androidx.compose.material3 ExpressiveMotionTokens
+   emphasized decelerate = cubic-bezier(0.05, 0.7, 0.1, 1)：单调收束、无过冲。
+   官方 Web conversion table 的 1.67 / 1.21 过冲曲线仅为浏览器等效近似，不作基准。 */
+
+/* Mobile virtual stick */
+#stick {
+  touch-action: none;
+}
+
+#stickKnob {
+  transition: transform 80ms cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+/* Reduced motion guard */
+body.reduced *,
+body.reduced *::before,
+body.reduced *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@keyframes aospDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes a17FacetSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes a17SpiralSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
