@@ -45,3 +45,23 @@ CI 产物在手机 390 / 桌面 1280 无头 Chromium 下 `#root` 为空、canvas
 
 修复：`theme.js` 的 `contrastText()` 对 `T.canvas` 做空值防御并返回占位对比度，
 `aospTokens.ts` 的 `readThemeSnapshot()` 再包一层安全取值。修复后两档视口正常渲染。
+
+
+## 四象限拼盘考证（AOSP android-17.0.0_r1 真源）
+
+结论：**几何上最多 4 色，但动态色方案默认只显示 3 色，不是移植丢了第四色。**
+
+- `ColorOptionIconView.kt` 类注释：`a quadrant circle that can show at most 4 different colors`；
+  `bindColor` 接收浅/深各 4 个颜色，`onDraw` 按左上/右上/左下/右下画 4 个象限。
+- `ColorProviderUtil.getColorPreview()`（L180-208）把壁纸来源分派到
+  `getLightThreeColorPreview` / `getDarkThreeColorPreview`（L218-240），方法名自带 ThreeColor：
+  `intArrayOf(accent1.s600, accent1.s600, withLStar(accent2.s500,85f), accent3.s300)`，
+  前两项完全相同 → 上半圆合并 → 视觉 3 色。
+- `isColorPickerUpdateEnabled` 分支走 `getLight/DarkOneOrTwoColorPreview`（L286-310），
+  数组 `[c0,c1,c0,c1]` 对角重复 → 视觉 1~2 色；MONOCHROMATIC 另有单色预览。
+- 本仓 `src/theme/styles.js` 的 `buildSchemePreviewColors` 返回 4 值且前两项同源，
+  与 A17 真源逐值一致。按全局基准铁律（AOSP 17 唯一真源，官方 Web 版已有取舍），**不改拼盘**。
+
+复现物：`ariefenv-hash/md3e-aosp-sources` 的 `aosp17/apps_ThemePicker/...` 下
+`ColorOptionIconView.kt` / `ColorProviderUtil.kt` / `ColorOptionImpl.kt` /
+`ColorOptionIconViewModel.kt` / `ColorOptionIconBinder.kt`。
