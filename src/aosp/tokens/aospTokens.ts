@@ -100,6 +100,32 @@ export const AOSP_WAVY_PROGRESS_TOKENS = {
   StopSize: 4,
 } as const;
 
+/**
+ * AOSP 17 Tonal Elevation Overlay & State Layer Opacity Tokens
+ * (androidx.compose.material3.tokens.ElevationTokens & StateTokens)
+ */
+export const AOSP_ELEVATION_TONAL_OPACITY = {
+  Level0: 0,
+  Level1: 0.05,
+  Level2: 0.08,
+  Level3: 0.11,
+  Level4: 0.12,
+  Level5: 0.14,
+} as const;
+
+export const AOSP_STATE_LAYER_ALPHA = {
+  Hover: 0.08,
+  Focus: 0.10,
+  Pressed: 0.10,
+  Dragged: 0.16,
+} as const;
+
+export const AOSP_EXPRESSIVE_CARD_SHAPE = {
+  RestingRadius: AOSP_SHAPE_TOKENS.CornerLarge,
+  SelectedRadius: AOSP_SHAPE_TOKENS.CornerExtraLarge,
+  PressedRadius: AOSP_SHAPE_TOKENS.CornerMedium,
+} as const;
+
 export const AOSP_EASTER_EGG_COLORS = {
   Eigengrau: '#16161D',
   Eigengrau2: '#292936',

@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { AOSP_SHAPE_TOKENS } from '../tokens/aospTokens';
+import { AospStretchList } from './AospStretchList';
 
 export interface AospDialogProps {
   open: boolean;
@@ -139,7 +140,7 @@ export const AospDialog: React.FC<AospDialogProps> = ({
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 aosp-scroll">{children}</div>
+        <AospStretchList className="flex-1 px-4 sm:px-5 py-4">{children}</AospStretchList>
 
         {footer && (
           <div

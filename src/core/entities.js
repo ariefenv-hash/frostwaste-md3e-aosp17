@@ -127,23 +127,123 @@
     return e;
   }
 
+  function grantShield(game, amt) {
+    const p = game.player;
+    const before = p.shield;
+    p.shield = Math.min(CFG.PLAYER.shieldMax, p.shield + amt);
+    const added = p.shield - before;
+    if (added > 0.3) Effects.emit(game, 'shield', { delta: added });
+    return added;
+  }
+
+  function applyElement(game, e, elementId, baseDmg) {
+    if (!e || e.dead || !elementId) return;
+    const elem = CFG.element(elementId);
+    if (!elem) return;
+
+    // Status effects
+    if (elementId === 'frost') {
+      e.slow = Math.max(e.slow || 0, 2.2);
+    } else if (elementId === 'ember') {
+      e.burnT = 2.4;
+      e.burnAcc = 0;
+      e.burnDps = Math.max(e.burnDps || 0, Math.max(3, baseDmg * 0.42));
+    } else if (elementId === 'volt') {
+      e.stunT = Math.max(e.stunT || 0, 0.25);
+    } else if (elementId === 'tide') {
+      const dx = game.player.x - e.x, dy = game.player.y - e.y, d = Math.hypot(dx, dy) || 1;
+      if (d > 50 && d < 260) { e.x += (dx / d) * 10; e.y += (dy / d) * 10; }
+      grantShield(game, 1.4);
+    }
+
+    // Elemental reaction check
+    if (e.elem && e.elem !== elementId && (e.reactCd || 0) <= 0) {
+      const rx = CFG.reactionBetween(e.elem, elementId);
+      e.elem = null;
+      e.elemT = 0;
+      e.reactCd = 0.40;
+      if (rx) {
+        game.reactions = (game.reactions || 0) + 1;
+        const metaBonus = (FW.Meta && FW.Meta.reactionBonusMul) ? FW.Meta.reactionBonusMul() : 1;
+        const stageBonus = (game.stageMod && game.stageMod.reactMul) ? game.stageMod.reactMul : 1;
+        const rxDmg = Math.max(8, baseDmg) * rx.mult * metaBonus * stageBonus;
+
+        ring(game, e.x, e.y, { r0:6, r1:88, life:0.38, color:rx.color, width:2.5 });
+        floatText(game, e.x, e.y - e.r - 16, rx.name + '!', rx.color);
+        Effects.emit(game, 'react', { reaction: rx, enemy: e });
+
+        if (rx.id === 'superconduct') {
+          e.fragileT = 4.0;
+          for (const o of game.enemies) {
+            if (!o.dead && (o.x - e.x) ** 2 + (o.y - e.y) ** 2 < 92 * 92) {
+              o.fragileT = 4.0;
+              damageEnemy(game, o, rxDmg * 0.65, { color: rx.color });
+            }
+          }
+        } else if (rx.id === 'thermalshock') {
+          for (const o of game.enemies) {
+            if (!o.dead && (o.x - e.x) ** 2 + (o.y - e.y) ** 2 < 105 * 105) {
+              damageEnemy(game, o, rxDmg * 0.85, { color: rx.color });
+            }
+          }
+        } else if (rx.id === 'electrocharge') {
+          let jumps = 0;
+          for (const o of game.enemies) {
+            if (o !== e && !o.dead && (o.x - e.x) ** 2 + (o.y - e.y) ** 2 < 160 * 160) {
+              game.chains.push({ x1:e.x, y1:e.y, x2:o.x, y2:o.y, life:0.25, max:0.25, color: rx.color });
+              damageEnemy(game, o, rxDmg * 0.62, { color: rx.color });
+              if (++jumps >= 3) break;
+            }
+          }
+          grantShield(game, 5);
+        } else if (rx.id === 'solarflare') {
+          e.knockX += (e.x - game.player.x) * 0.6;
+          e.knockY += (e.y - game.player.y) * 0.6;
+          damageEnemy(game, e, rxDmg, { color: rx.color });
+        } else if (rx.id === 'lunarburst') {
+          for (const f of game.frames) {
+            if (f.cache && f.cache.ready && f.cache.cond.kind === 'clock') f.clock += 0.4;
+          }
+          game.player.hp = Math.min(game.player.hpMax, game.player.hp + 5);
+          damageEnemy(game, e, rxDmg * 0.72, { color: rx.color });
+        } else {
+          damageEnemy(game, e, rxDmg * 0.75, { color: rx.color });
+        }
+      }
+      return;
+    }
+
+    e.elem = elementId;
+    e.elemT = 4.5;
+  }
+
   function bullet(game, x, y, dx, dy, speed, dmg, opt) {
     opt = opt || {};
     game.bullets.push({
       x, y, vx: dx * speed, vy: dy * speed, dmg,
       r: opt.r || 4, pierce: opt.pierce || 0, life: opt.life || 1.5,
       color: opt.color || '#a8e6ff', rule: !!opt.rule, hits: new Set(),
+      element: opt.element || null,
+      rangeDamageBonus: opt.rangeDamageBonus || 0,
+      shieldLeech: opt.shieldLeech || 0,
+      originX: opt.originX || x,
+      originY: opt.originY || y,
     });
   }
 
   function damageEnemy(game, e, dmg, opt) {
     if (e.dead) return;
     opt = opt || {};
-    e.hp -= dmg;
-    e.hitFlash = 0.20;  // 原 0.12s 太短：受击高亮还没看清就消散了
+    let finalDmg = dmg;
+    if (e.fragileT > 0) finalDmg *= 1.30;
+    if (opt.element === 'astral' && game.rng.next() < 0.22) finalDmg *= 1.55;
+    e.hp -= finalDmg;
+    e.hitFlash = 0.20;
+    if (opt.shieldLeech > 0) grantShield(game, Math.min(8, finalDmg * opt.shieldLeech));
     fx(game, e.x, e.y, { vx:(Math.random()-0.5)*90, vy:(Math.random()-0.5)*90,
       life:0.3, r:2.2, color: opt.color || '#cdefff' });
-    if (!FW.reduced) floatText(game, e.x, e.y - e.r - 4, String(Math.round(dmg)), opt.color || '#dcefff');
+    if (!FW.reduced) floatText(game, e.x, e.y - e.r - 4, String(Math.round(finalDmg)), opt.color || '#dcefff');
+    if (opt.element && e.hp > 0) applyElement(game, e, opt.element, finalDmg);
     if (e.hp <= 0) killEnemy(game, e);
   }
 
@@ -191,11 +291,11 @@
     if (p.shield > 0) {
       const a = Math.min(p.shield, d);
       p.shield -= a; d -= a;
+      Effects.emit(game, 'shield', { delta: -a });
       ring(game, p.x, p.y, { r0:p.radius, r1:p.radius + 22, life:0.25, color:'#7fd4e8' });
     }
     if (d > 0) {
       p.hp -= d;
-      // 「实际受伤」只在生命值真的减少时广播；护盾吸收不计。
       Effects.emit(game, 'hurt', { dmg:d });
       Audio.play('hurt');
       flash(game, 0.22); shake(game, 5);
@@ -262,34 +362,55 @@
       }
     } else p.fireAcc = Math.min(p.fireAcc, p.fireInterval);
 
-    /* ---- 敌人生成（同一条时间轴） ---- */
+    /* ---- 敌人生成（同一条时间轴 + 关卡系数） ---- */
+    const stMod = game.stageMod || {};
     const s = CFG.scale(game.time);
-    game.spawnAcc += dt * s.rate;
+    game.spawnAcc += dt * s.rate * (stMod.spawnMul || 1);
     const list = CFG.unlocked(game.time);
     const weights = list.map(e => e.weight);
     while (game.spawnAcc >= 1) {
       game.spawnAcc -= 1;
       if (game.enemies.length > CFG.BALANCE.enemyCap) break;
       const pos = spawnRingPos(game);
-      spawnEnemy(game, list[RNG.pickWeighted(weights, game.rng)], pos.x, pos.y);
+      const spawned = spawnEnemy(game, list[RNG.pickWeighted(weights, game.rng)], pos.x, pos.y);
+      if (stMod.enemyHpMul) { spawned.hp *= stMod.enemyHpMul; spawned.hpMax = spawned.hp; }
+      if (stMod.enemySpdMul) spawned.speed *= stMod.enemySpdMul;
     }
 
     /* ---- 星核按固定间隔依次登场（场上无星核时放出队列） ---- */
+    const bossInt = stMod.bossInterval || CFG.BOSS_INTERVAL;
     while (game.time >= game.nextBossAt) {
       game.bossK++;
       game.bossQueue.push(game.bossK);
-      game.nextBossAt += CFG.BOSS_INTERVAL;
+      game.nextBossAt += bossInt;
     }
-    if (game.bossAlive === 0 && game.bossQueue.length) spawnBoss(game, game.bossQueue.shift());
+    if (game.bossAlive === 0 && game.bossQueue.length) {
+      const bk = game.bossQueue.shift();
+      const be = spawnBoss(game, bk);
+      if (be && stMod.bossHpMul) { be.hp = Math.round(be.hp * stMod.bossHpMul); be.hpMax = be.hp; }
+    }
 
     /* ---- 敌人 AI ---- */
     for (const e of game.enemies) {
       if (e.dead) continue;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.slow = Math.max(0, e.slow - dt);
+      e.stunT = Math.max(0, (e.stunT || 0) - dt);
+      e.fragileT = Math.max(0, (e.fragileT || 0) - dt);
+      e.reactCd = Math.max(0, (e.reactCd || 0) - dt);
+      if (e.elemT > 0) { e.elemT -= dt; if (e.elemT <= 0) e.elem = null; }
+      if (e.burnT > 0) {
+        e.burnT -= dt;
+        e.burnAcc = (e.burnAcc || 0) + dt;
+        if (e.burnAcc >= 0.5) {
+          e.burnAcc -= 0.5;
+          damageEnemy(game, e, e.burnDps * 0.5, { color:'#FF9A62' });
+          if (e.dead) continue;
+        }
+      }
       const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
       const nx = dx / d, ny = dy / d;
-      const sp = e.speed * (e.slow > 0 ? 0.55 : 1);
+      const sp = e.stunT > 0 ? 0 : e.speed * (e.slow > 0 ? 0.58 : 1);
       let wx = nx, wy = ny;
       if (e.ranged) {
         const D = e.def;
@@ -347,8 +468,17 @@
         const dx = e.x - b.x, dy = e.y - b.y;
         if (dx*dx + dy*dy < (e.r + b.r) ** 2) {
           b.hits.add(e);
-          damageEnemy(game, e, b.dmg, { color: b.rule ? '#f0b47a' : '#cdefff' });
-          Effects.emit(game, 'hit', { enemy:e, dmg:b.dmg, rule:b.rule });
+          let hitDmg = b.dmg;
+          if (b.rangeDamageBonus > 0) {
+            const distFromOrig = Math.min(340, Math.hypot(b.x - (b.originX || p.x), b.y - (b.originY || p.y)));
+            hitDmg *= 1 + (distFromOrig / 340) * b.rangeDamageBonus;
+          }
+          damageEnemy(game, e, hitDmg, {
+            color: b.color || (b.rule ? '#f0b47a' : '#cdefff'),
+            element: b.element,
+            shieldLeech: b.shieldLeech || 0,
+          });
+          Effects.emit(game, 'hit', { enemy:e, dmg:hitDmg, rule:b.rule });
           Audio.play('hit');
           if (b.pierce-- <= 0) { b.life = 0; break; }
         }
@@ -364,15 +494,32 @@
     }
     game.ebullets = game.ebullets.filter(b => b.life > 0);
 
+    /* ---- 持续元素灼烧区 (余烬燃荒原) ---- */
+    if (game.zones && game.zones.length) {
+      for (const z of game.zones) {
+        z.life -= dt;
+        z.tick += dt;
+        if (z.tick >= 0.45) {
+          z.tick -= 0.45;
+          for (const e of game.enemies) {
+            if (!e.dead && (e.x - z.x) ** 2 + (e.y - z.y) ** 2 < z.r * z.r) {
+              damageEnemy(game, e, z.dmg, { color: z.color || '#FF9A62', element: z.element || 'ember' });
+            }
+          }
+        }
+      }
+      game.zones = game.zones.filter(z => z.life > 0);
+    }
+
     /* ---- 地雷 ---- */
     for (const m of game.mines) {
       m.fuse -= dt;
       if (m.fuse <= 0) {
         m.done = true;
-        ring(game, m.x, m.y, { r0:8, r1:m.r, life:0.4, color:'#f0b47a', width:3 });
+        ring(game, m.x, m.y, { r0:8, r1:m.r, life:0.4, color: m.color || '#f0b47a', width:3 });
         for (const e of game.enemies) {
           const dx = e.x - m.x, dy = e.y - m.y;
-          if (dx*dx + dy*dy < m.r * m.r) damageEnemy(game, e, m.dmg, { color:'#f0b47a' });
+          if (dx*dx + dy*dy < m.r * m.r) damageEnemy(game, e, m.dmg, { color: m.color || '#f0b47a', element: m.element || 'ember' });
         }
         shake(game, 3);
       }
@@ -513,14 +660,18 @@
         }
         break;
       }
-      case 'crown': { // 星核 Boss：完整 Android 17 Cinnamon Bun 旋涡核 + 结晶分片外冠
+      case 'crown': { // 星核 Boss：Android 17 纹理行星核 + Cinnamon Bun 旋涡 + 结晶分片外冠
+        if (V && V.drawClippedPlanetTexture) {
+          V.drawClippedPlanetTexture(ctx, 0, 0, r * 0.72, 0, A(base, 0.85), A(ink, 0.35), 0);
+        } else {
+          ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, TAU); ctx.stroke();
+        }
         if (V && V.a17Spiral) {
-          ctx.save(); ctx.scale(r * 0.62, r * 0.62);
-          ctx.strokeStyle = ink; ctx.lineWidth = 0.16; ctx.lineCap = 'round';
+          ctx.save(); ctx.scale(r * 0.56, r * 0.56);
+          ctx.strokeStyle = ink; ctx.lineWidth = 0.17; ctx.lineCap = 'round';
           ctx.stroke(V.a17Spiral);
           ctx.restore();
         }
-        ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, TAU); ctx.stroke();
         break;
       }
       case 'mote': { // 浮游群：MaterialShapes 星瓣孢子 + 中心核
@@ -540,20 +691,28 @@
         ctx.beginPath(); ctx.arc(r * 0.22, -r * 0.10, r * 0.20, 0, TAU); ctx.fill();
         break;
       }
-      case 'relay': { // 中继棱：六棱卫星 + 双极天线
-        poly(ctx, 0, 0, r * 0.56, 6, Math.PI / 6); ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 0.56); ctx.lineTo(0, -r * 0.92);
-        ctx.moveTo(-r * 0.22, -r * 0.92); ctx.lineTo(r * 0.22, -r * 0.92);
-        ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, -r * 0.94, r * 0.09, 0, TAU); ctx.fill();
+      case 'relay': { // 中继棱：Android 15 Sputnik 双极卫星信标
+        if (V && V.drawSputnikBeacon) {
+          V.drawSputnikBeacon(ctx, r * 0.78, ink, ink, 0);
+        } else {
+          poly(ctx, 0, 0, r * 0.56, 6, Math.PI / 6); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.56); ctx.lineTo(0, -r * 0.92);
+          ctx.moveTo(-r * 0.22, -r * 0.92); ctx.lineTo(r * 0.22, -r * 0.92);
+          ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, -r * 0.94, r * 0.09, 0, TAU); ctx.fill();
+        }
         break;
       }
-      case 'lancer': { // 突进艇：AOSP landroid 飞船轮廓小艇
+      case 'lancer': { // 突进艇：AOSP landroid 飞船轮廓小艇 + 舱盖视窗
         if (V && V.spaceship) {
-          ctx.save(); ctx.scale(r * 0.072, r * 0.072);
+          ctx.save(); ctx.scale(r * 0.075, r * 0.075);
           ctx.strokeStyle = ink; ctx.lineWidth = 2.0;
           ctx.stroke(V.spaceship);
+          if (V.spaceshipVisor) {
+            ctx.fillStyle = ink;
+            ctx.fill(V.spaceshipVisor);
+          }
           ctx.restore();
         } else {
           ctx.beginPath(); ctx.moveTo(r * 0.74, 0); ctx.lineTo(-r * 0.18, -r * 0.52);
@@ -727,6 +886,15 @@
       ctx.beginPath(); ctx.arc(0, 0, r * 1.46, 0, TAU); ctx.stroke();
     }
 
+    if (e.elem) {
+      const elDef = CFG.element(e.elem);
+      if (elDef) {
+        ctx.strokeStyle = A(elDef.color, 0.78);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(0, 0, r * 1.62, 0, TAU * Math.min(1, (e.elemT || 1) / 4.5)); ctx.stroke();
+      }
+    }
+
     if (flash) {
       ctx.strokeStyle = A('#FFFFFF', 0.85); ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.arc(0, 0, r * 1.22, 0, TAU); ctx.stroke();
@@ -779,14 +947,24 @@
 
     for (const c of game.chains) {
       ctx.globalAlpha = Math.min(1, c.life / c.max * 1.6);
-      ctx.strokeStyle = CV().bullet || '#BFE9FF'; ctx.lineWidth = 2;
+      ctx.strokeStyle = c.color || CV().bullet || '#BFE9FF'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(c.x1 + ox, c.y1 + oy); ctx.lineTo(c.x2 + ox, c.y2 + oy); ctx.stroke();
     }
     ctx.globalAlpha = 1;
 
+    if (game.zones && game.zones.length) {
+      for (const z of game.zones) {
+        const k = Math.max(0.2, z.life / z.max);
+        ctx.fillStyle = A(z.color || '#FF9A62', 0.14 * k);
+        ctx.beginPath(); ctx.arc(z.x + ox, z.y + oy, z.r, 0, TAU); ctx.fill();
+        ctx.strokeStyle = A(z.color || '#FF9A62', 0.45 * k); ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
     for (const m of game.mines) {
       const k = 1 - m.fuse / m.fuseMax;
-      ctx.strokeStyle = A(CV().bulletRule || '#F0B47A', 0.35 + 0.5 * k); ctx.lineWidth = 2;
+      ctx.strokeStyle = A(m.color || CV().bulletRule || '#F0B47A', 0.35 + 0.5 * k); ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(m.x + ox, m.y + oy, 6 + k * 5, 0, TAU); ctx.stroke();
     }
 
@@ -859,7 +1037,7 @@
       ctx.stroke();
     }
 
-    /* ★ 玩家飞船：100% 采用 AOSP 17 Assets.kt spaceshipPath + spaceshipLegs + thrustPath */
+    /* ★ 玩家飞船：100% 采用 Android 14–17 Assets.kt 完整宇宙飞船（胶囊艇身 + 侧翼推进囊 + 透明舱盖 + 尾焰 + 着陆架 + 鼻锥遥测弧） */
     const cv = CV();
     const blink = p.iframe > 0 && Math.floor(game.time * 18) % 2 === 0;
     const shipScale = (p.radius / 8.5);
@@ -873,36 +1051,27 @@
     }
     ctx.globalAlpha = blink ? 0.45 : 1;
     ctx.rotate(Math.atan2(p.aimY, p.aimX));
-    ctx.scale(shipScale, shipScale);
 
-    if (V && V.spaceship) {
-      // 推进焰（移动或冲刺时亮起）
-      if ((moving || p.dashT > 0) && V.spaceshipThrust) {
-        const pulseThrust = p.dashT > 0 ? 1.45 : 0.85 + 0.35 * Math.sin(game.time * 36);
-        ctx.save();
-        ctx.scale(pulseThrust, 1);
-        ctx.fillStyle = p.dashT > 0 ? (cv.tertiary || '#61DD82') : (cv.playerGlow || '#FFE082');
-        ctx.fill(V.spaceshipThrust);
-        ctx.restore();
-      }
-      // 展开着陆架
-      if (legsOut && V.spaceshipLegs) {
-        ctx.strokeStyle = A(cv.onPrimary || '#FFFFFF', 0.88);
-        ctx.lineWidth = 1.2;
-        ctx.stroke(V.spaceshipLegs);
-      }
-      // 主船体（spaceshipPath）
-      ctx.fillStyle = cv.player || '#34A853';
-      ctx.fill(V.spaceship);
-      ctx.strokeStyle = A(cv.playerEdge || '#FFFFFF', 0.92);
-      ctx.lineWidth = 1.4;
-      ctx.stroke(V.spaceship);
-      // 驾驶舱透明盖
-      if (V.spaceshipVisor) {
-        ctx.fillStyle = A(cv.playerGlow || '#DCEFFF', 0.85);
-        ctx.fill(V.spaceshipVisor);
-      }
+    if (V && V.drawSpaceshipFull) {
+      const thrustScale =
+        p.dashT > 0
+          ? 1.5
+          : moving
+            ? 0.92 + 0.32 * Math.sin(game.time * 36)
+            : 0.36 + 0.12 * Math.sin(game.time * 12);
+      V.drawSpaceshipFull(ctx, shipScale, {
+        hullColor: cv.player || '#34A853',
+        edgeColor: A(cv.playerEdge || '#FFFFFF', 0.92),
+        visorColor: A(cv.playerGlow || '#DCEFFF', 0.88),
+        legColor: A(cv.onPrimary || '#FFFFFF', 0.88),
+        thrustColor: p.dashT > 0 ? (cv.tertiary || '#61DD82') : (cv.playerGlow || '#FFE082'),
+        reticleColor: A(cv.playerGlow || '#8FD3E8', 0.52),
+        thrustScale,
+        legsOut,
+        showReticle: !FW.reduced,
+      });
     } else {
+      ctx.scale(shipScale, shipScale);
       ctx.fillStyle = cv.player || '#34A853';
       ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -7); ctx.lineTo(-4, 0); ctx.lineTo(-8, 7); ctx.closePath(); ctx.fill();
     }
@@ -946,6 +1115,7 @@
   FW.Ent = {
     makePlayer, spawnEnemy, spawnBoss, spawnRingPos, nearestEnemy, bullet,
     damageEnemy, killEnemy, hurtPlayer, doDash, update, draw,
+    grantShield, applyElement,
     fx, ring, floatText, shake, flash,
   };
 })();

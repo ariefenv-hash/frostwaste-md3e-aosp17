@@ -1,8 +1,9 @@
 import { LANDROID_PLANET_TEXTURE_SIZE, LANDROID_SVG_PATHS } from './landroidPaths';
 
 /**
- * Cached Path2D geometry + Canvas 2D draw helpers derived from AOSP 17
- * packages/EasterEgg (landroid/Assets.kt, android17_patch_*, android16_patch_*, android15_patch_*).
+ * Cached Path2D geometry + Canvas 2D draw helpers derived directly from AOSP 14–17
+ * packages/EasterEgg (landroid/Assets.kt, Universe.kt, VisibleUniverse.kt,
+ * android14_patch_*, android15_patch_*, android16_patch_*, android17_patch_*).
  * Attached to window.FW.AospVectors for direct zero-overhead use inside world.js & entities.js.
  */
 
@@ -52,6 +53,18 @@ const A17_FACET_SHARDS: Path2D[] = (() => {
   return shards;
 })();
 
+export interface SpaceshipDrawOptions {
+  hullColor: string;
+  edgeColor: string;
+  visorColor: string;
+  legColor: string;
+  thrustColor: string;
+  reticleColor: string;
+  thrustScale?: number;
+  legsOut?: boolean;
+  showReticle?: boolean;
+}
+
 export interface AospCanvasVectors {
   planetTextureSize: number;
   spaceship: Path2D | null;
@@ -79,7 +92,9 @@ export interface AospCanvasVectors {
     baseColor: string,
     overlayColor: string,
     rotRad?: number,
-    strokeMode?: boolean
+    strokeMode?: boolean,
+    ringColor?: string | null,
+    ringTilt?: number
   ) => void;
   drawLandingFlag: (
     ctx: CanvasRenderingContext2D,
@@ -88,6 +103,18 @@ export interface AospCanvasVectors {
     radius: number,
     angleRad: number,
     color: string
+  ) => void;
+  drawSputnikBeacon: (
+    ctx: CanvasRenderingContext2D,
+    size: number,
+    bodyColor: string,
+    accentColor: string,
+    pulsePhase?: number
+  ) => void;
+  drawSpaceshipFull: (
+    ctx: CanvasRenderingContext2D,
+    scale: number,
+    opts: SpaceshipDrawOptions
   ) => void;
 }
 
@@ -116,7 +143,7 @@ export const AOSP_CANVAS_VECTORS: AospCanvasVectors = {
   planetTextureSize: LANDROID_PLANET_TEXTURE_SIZE,
   spaceship: makePath(LANDROID_SVG_PATHS.spaceshipPath),
   spaceshipLegs: makePath(LANDROID_SVG_PATHS.spaceshipLegs),
-  spaceshipThrust: makePath('M-7.2 0 L-12.4 -3.1 L-12.4 3.1 Z'),
+  spaceshipThrust: makePath('M-7.2 0 L-13.2 -3.3 L-11.0 0 L-13.2 3.3 Z'),
   spaceshipVisor: makePath('M2.2 -4.2 L6.4 -4.2 A4.2 4.2 0 0 1 6.4 4.2 L2.2 4.2 Z'),
   a17Spiral: makePath(A17_SPIRAL_UNIT),
   a17Facets: A17_FACET_SHARDS,
@@ -133,11 +160,34 @@ export const AOSP_CANVAS_VECTORS: AospCanvasVectors = {
     baseColor,
     overlayColor,
     rotRad = 0,
-    strokeMode
+    strokeMode,
+    ringColor = null,
+    ringTilt = 0.28
   ) {
     const tex = TEXTURE_ORDER[Math.abs(variantIdx | 0) % TEXTURE_ORDER.length];
+
+    // Optional back-half Saturnian ring arc (drawn behind planet sphere)
+    if (ringColor) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ringTilt);
+      ctx.strokeStyle = ringColor;
+      ctx.lineWidth = Math.max(1.2, radius * 0.14);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * 1.78, radius * 0.48, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Atmosphere subtle corona rim
     ctx.save();
     ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 1.12, 0, Math.PI * 2);
+    ctx.strokeStyle = overlayColor;
+    ctx.lineWidth = Math.max(0.8, radius * 0.08);
+    ctx.stroke();
+
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fillStyle = baseColor;
@@ -161,6 +211,19 @@ export const AOSP_CANVAS_VECTORS: AospCanvasVectors = {
       }
     }
     ctx.restore();
+
+    // Front-half Saturnian ring arc (drawn cleanly over planet equator)
+    if (ringColor) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ringTilt);
+      ctx.strokeStyle = ringColor;
+      ctx.lineWidth = Math.max(1.2, radius * 0.14);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * 1.78, radius * 0.48, 0, 0, Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    }
   },
 
   drawLandingFlag(ctx, x, y, radius, angleRad, color) {
@@ -172,14 +235,121 @@ export const AOSP_CANVAS_VECTORS: AospCanvasVectors = {
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(radius, 0);
-    ctx.lineTo(radius + 9, 0);
+    ctx.lineTo(radius + 9.5, 0);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(radius + 9, 0);
+    ctx.moveTo(radius + 9.5, 0);
     ctx.lineTo(radius + 5.5, 0);
-    ctx.lineTo(radius + 7.2, -5.5);
+    ctx.lineTo(radius + 7.5, -5.8);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  },
+
+  drawSputnikBeacon(ctx, size, bodyColor, accentColor, pulsePhase = 0) {
+    // Solar array paddles + A15 Sputnik capsule dome + V twin antennas + beacon ping arc
+    ctx.fillStyle = bodyColor;
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.1;
+    ctx.fillRect(-size * 0.92, -size * 0.13, size * 0.58, size * 0.26);
+    ctx.fillRect(size * 0.34, -size * 0.13, size * 0.58, size * 0.26);
+    ctx.strokeRect(-size * 0.92, -size * 0.13, size * 0.58, size * 0.26);
+    ctx.strokeRect(size * 0.34, -size * 0.13, size * 0.58, size * 0.26);
+
+    if (AOSP_CANVAS_VECTORS.a15Dome) {
+      ctx.save();
+      ctx.scale(size * 0.72, size * 0.72);
+      ctx.fill(AOSP_CANVAS_VECTORS.a15Dome);
+      ctx.stroke(AOSP_CANVAS_VECTORS.a15Dome);
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.14, -size * 0.24);
+    ctx.lineTo(-size * 0.42, -size * 0.68);
+    ctx.moveTo(size * 0.14, -size * 0.24);
+    ctx.lineTo(size * 0.42, -size * 0.68);
+    ctx.stroke();
+
+    if (pulsePhase > 0) {
+      const k = pulsePhase % 1;
+      ctx.save();
+      ctx.globalAlpha *= 1 - k;
+      ctx.beginPath();
+      ctx.arc(0, -size * 0.48, size * (0.28 + k * 0.55), -Math.PI * 0.75, -Math.PI * 0.25);
+      ctx.stroke();
+      ctx.restore();
+    }
+  },
+
+  drawSpaceshipFull(ctx, scale, opts) {
+    ctx.save();
+    ctx.scale(scale, scale);
+
+    // Subtle Android 14/15/16 autopilot nose telemetry reticule
+    if (opts.showReticle) {
+      ctx.strokeStyle = opts.reticleColor;
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(15.5, 0);
+      ctx.lineTo(22.0, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 14.8, -0.42, 0.42);
+      ctx.stroke();
+    }
+
+    // Twin thrust plume & inner bright core
+    if (opts.thrustScale && opts.thrustScale > 0 && AOSP_CANVAS_VECTORS.spaceshipThrust) {
+      ctx.save();
+      ctx.scale(opts.thrustScale, 1);
+      ctx.fillStyle = opts.thrustColor;
+      ctx.fill(AOSP_CANVAS_VECTORS.spaceshipThrust);
+      ctx.scale(0.6, 0.55);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill(AOSP_CANVAS_VECTORS.spaceshipThrust);
+      ctx.restore();
+    }
+
+    // Deployable landing struts (Assets.kt spaceshipLegs)
+    if (opts.legsOut && AOSP_CANVAS_VECTORS.spaceshipLegs) {
+      ctx.strokeStyle = opts.legColor;
+      ctx.lineWidth = 1.25;
+      ctx.stroke(AOSP_CANVAS_VECTORS.spaceshipLegs);
+    }
+
+    // Side thruster pods / stabilizer ribs
+    ctx.fillStyle = opts.legColor;
+    ctx.fillRect(-5.8, -9.2, 4.4, 1.3);
+    ctx.fillRect(-5.8, 7.9, 4.4, 1.3);
+
+    // Main Android 14–17 capsule fuselage
+    if (AOSP_CANVAS_VECTORS.spaceship) {
+      ctx.fillStyle = opts.hullColor;
+      ctx.fill(AOSP_CANVAS_VECTORS.spaceship);
+      ctx.strokeStyle = opts.edgeColor;
+      ctx.lineWidth = 1.45;
+      ctx.stroke(AOSP_CANVAS_VECTORS.spaceship);
+    }
+
+    // Canopy visor + specular slash
+    if (AOSP_CANVAS_VECTORS.spaceshipVisor) {
+      ctx.fillStyle = opts.visorColor;
+      ctx.fill(AOSP_CANVAS_VECTORS.spaceshipVisor);
+      ctx.strokeStyle = opts.edgeColor;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(3.4, -2.5);
+      ctx.lineTo(6.6, -1.3);
+      ctx.stroke();
+    }
+
     ctx.restore();
   },
 };

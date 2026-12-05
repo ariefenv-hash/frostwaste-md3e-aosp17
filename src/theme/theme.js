@@ -40,7 +40,7 @@
 
   /* ---------- 种子 ---------- */
   function wildSeedHex() {
-    // 星域玩法种子（非壁纸取色）：：由当前坐标分块哈希出一枚 HCT 种子色（跨坐标稳定一致）
+    // 星域玩法种子（非壁纸取色）：由当前坐标分块哈希出一枚 HCT 种子色（跨坐标稳定一致）
     const g = FW.Game, p = (g && g.player) || { x: 0, y: 0 };
     const cx = RNG.chunkOf(p.x, CFG.CHUNK), cy = RNG.chunkOf(p.y, CFG.CHUNK);
     const h = RNG.hash3(cx, cy, 97, CFG.WORLD_SEED);

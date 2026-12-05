@@ -15,6 +15,9 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
+  A14RocketEmblem,
+  A15SputnikEmblem,
+  A16OrbitEmblem,
   A17PatchEmblem,
   AospButton,
   AospButtonGroup,
@@ -25,8 +28,26 @@ import {
   AospSlider,
   AospSwitch,
   AospTabs,
+  SpacecraftIcon,
   useAospTheme,
 } from '../aosp';
+
+
+/* AOSP17 ColorProviderUtil.getLight/DarkThreeColorPreview：c0==c1（前两项同源），
+   c2/c3 由同一 HCT 种子派生。fallback 也必须走真源，不得写死自造色值。 */
+function aospPreviewFallback(seed, FW) {
+  const s = seed || '#00838F';
+  const H = FW && FW.HCT;
+  if (!H) return [s, s, s, s];
+  try {
+    const h = H.Hct.fromInt(H.argbFromHex(s));
+    const c2 = H.hexFromArgb(H.solveHctToInt(h.hue, Math.min(h.chroma, 36), 85));
+    const c3 = H.hexFromArgb(H.solveHctToInt((h.hue + 60) % 360, 24, 70));
+    return [s, s, c2, c3];
+  } catch (e) {
+    return [s, s, s, s];
+  }
+}
 
 export interface SettingsModalProps {
   open: boolean;
@@ -209,7 +230,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                   const pv = Theme.preview(hex, theme.style, theme.dark);
                   const cols: [string, string, string, string] = pv
                     ? pv.active
-                    : [theme.seedHex, theme.seedHex, '#667788', '#334455'];
+                    : aospPreviewFallback(theme.seedHex, FW);
                   return (
                     <AospColorOptionTile
                       key={key}
@@ -685,7 +706,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                 <div className="font-mono-code text-[11px]">
                   {parsedPreview.summary.hasGame
                     ? `航时 ${Math.round(parsedPreview.summary.time || 0)}s · 击坠 ${parsedPreview.summary.kills || 0} · 星尘 ${parsedPreview.summary.crystals || 0}`
-                    : '仅包含主题配置 / 壁纸'}
+                    : '不包含局内进度'}
+                  {parsedPreview.summary.hasMeta ? ' · 含长期星徽与星章存档' : ''}
                 </div>
                 <AospButton variant="filled" size="sm" onClick={handleApplyImport} className="mt-1.5">
                   确认写入并重载游戏
@@ -700,11 +722,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
       {activeTab === 'about' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
           <AospCard variant="tonal" className="md:col-span-5 p-5 flex flex-col items-center text-center gap-3">
-            <A17PatchEmblem size={108} />
-            <AospLoadingIndicator size={44} />
-            <div className="text-[13px] font-semibold">Android 17 Easter Egg & M3 Expressive</div>
+            <A17PatchEmblem size={102} />
+            <div className="flex items-center justify-center gap-3">
+              <A14RocketEmblem size={34} />
+              <A15SputnikEmblem size={34} />
+              <A16OrbitEmblem size={34} />
+              <span style={{ color: 'var(--md-sys-color-primary)' }}>
+                <SpacecraftIcon size={34} />
+              </span>
+            </div>
+            <AospLoadingIndicator size={40} />
+            <div className="text-[13px] font-semibold">Android 14–17 宇宙彩蛋 & M3 Expressive</div>
             <div className="text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-              Cinnamon Bun 旋涡核 · 结晶外冠 · 变形加载器
+              胶囊飞船 · 彗弧轨道 · Sputnik · 结晶旋涡 · 变形加载器
             </div>
           </AospCard>
 

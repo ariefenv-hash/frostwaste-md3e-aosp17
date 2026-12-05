@@ -1,11 +1,9 @@
-/* ui.js —— 响应式 UI 状态桥（替代原字符串拼接 DOM 模板）
-   只维持轻量 HUD 快照、日志、Toast、选中槽位与模态订阅；
-   所有界面、开关、滑块、对话框全部交由 React + AOSP 17 M3E 组件库渲染。 */
+/* ui.js —— 响应式 UI 状态桥：支持多块可组合规则编排、拖拽装配、道具触发、长期发展与设定集模态调度 */
 (function () {
   const FW = (window.FW = window.FW || {});
-  const { CFG, Data, Audio } = FW;
+  const { CFG, Data, Audio, Meta } = FW;
 
-  let sel = { frame: 0, slot: 'c' };
+  let sel = { frame: 0, slot: 'c', modIndex: undefined };
   let tab = 'assemble';
   let lastHud = 0;
   let toastSeq = 1;
@@ -16,11 +14,16 @@
   let hudSnap = {
     time: 0,
     timeFmt: '00:00',
+    mode: 'endless',
+    stageTitle: '',
+    stageTargetTime: 0,
     kills: 0,
     bossDown: 0,
+    reactions: 0,
     score: 0,
     best: 0,
     crystals: 0,
+    emblems: 0,
     biome: '猎户臂外缘',
     pos: '0, 0',
     hp: 100,
@@ -33,6 +36,7 @@
     nextBossProg: 0,
     bossPending: 0,
     lastConversion: '',
+    items: [],
     frames: [],
   };
 
@@ -76,15 +80,23 @@
     lastHud = now;
 
     const p = game.player;
+    const bossInt = (game.stageMod && game.stageMod.bossInterval) || CFG.BOSS_INTERVAL;
     const next = Math.max(0, game.nextBossAt - game.time);
+    const st = game.stageId ? CFG.stageDef(game.stageId) : null;
+
     hudSnap = {
       time: game.time,
       timeFmt: fmt(game.time),
+      mode: game.mode || 'endless',
+      stageTitle: st ? st.title : '',
+      stageTargetTime: game.stageTargetTime || 0,
       kills: game.kills,
       bossDown: game.bossDown,
+      reactions: game.reactions || 0,
       score: CFG.score(game.time, game.kills, game.bossDown),
       best: game.best,
       crystals: game.crystals,
+      emblems: Meta ? Meta.state.emblems : 0,
       biome: FW.World && FW.World.biomeAt ? FW.World.biomeAt(p.x, p.y).name : '星域',
       pos: Math.round(p.x) + ', ' + Math.round(p.y),
       hp: Math.ceil(p.hp),
@@ -94,9 +106,18 @@
       dashCd: p.dashCd,
       dashCdMax: CFG.PLAYER.dashCd,
       nextBossFmt: game.bossQueue.length ? '待登场 ' + game.bossQueue.length + ' 位' : fmt(next),
-      nextBossProg: 1 - Math.min(1, next / CFG.BOSS_INTERVAL),
+      nextBossProg: 1 - Math.min(1, next / bossInt),
       bossPending: game.bossQueue.length,
       lastConversion: game.lastConversion || '',
+      items: (game.items || []).map((it, idx) => ({
+        idx,
+        id: it.def.id,
+        name: it.def.name,
+        desc: it.def.desc,
+        color: it.def.color,
+        cd: it.cd,
+        cdMax: it.def.cd,
+      })),
       frames: game.frames.map(f => {
         const c = f.cache;
         const ready = !!(c && c.ready);
@@ -115,6 +136,9 @@
           segLeft: f.lock ? f.lock.segLeft : 0,
           pulse: f.lock ? f.lock.pulse : 0,
           prog,
+          elements: ready ? c.elements : [],
+          used: c ? c.used : 0,
+          cap: c ? c.cap : f.slotCap,
         };
       }),
     };
@@ -152,6 +176,7 @@
       modal: g.modal || null,
       started: !!g.started,
       over: !!g.over,
+      victory: !!g.victory,
       paused: !!g.paused,
       hasSave: g.hasSave ? g.hasSave() : false,
       newBest: !!g.newBest,
@@ -161,22 +186,15 @@
       toasts: toasts.slice(),
       sel: { ...sel },
       tab,
+      meta: Meta ? { ...Meta.state } : null,
       game: g,
     };
   }
 
-  function init() {
-    notify();
-  }
+  function init() { notify(); }
 
   FW.UI = {
-    init,
-    hud,
-    toast,
-    pushLog,
-    renderOverlay,
-    fmt,
-    getSnapshot,
+    init, hud, toast, pushLog, renderOverlay, fmt, getSnapshot,
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -188,8 +206,8 @@
       if (Audio) Audio.play('ui');
       notify();
     },
-    setSlot(frameId, slotKey) {
-      sel = { frame: frameId, slot: slotKey };
+    setSlot(frameId, slotKey, modIndex) {
+      sel = { frame: frameId, slot: slotKey, modIndex };
       tab = 'assemble';
       if (Audio) Audio.play('ui');
       notify();
@@ -199,17 +217,56 @@
       if (!game) return;
       const f = game.frames[sel.frame];
       if (!f) return;
-      const r = Data.assign(game.frames, f, sel.slot, uid, game.inv);
+      const r = Data.assign(game.frames, f, sel.slot, uid, game.inv, sel.modIndex);
       if (r.ok) {
         if (r.swapped) {
           toast('已与 框#' + (r.withFrame.id + 1) + ' 交换部件', 'swap');
-          pushLog('框#' + (f.id + 1) + ' ⇄ 框#' + (r.withFrame.id + 1) + ' 互换；阈值与段数已重算', 'swap');
+          pushLog('框#' + (f.id + 1) + ' ⇄ 框#' + (r.withFrame.id + 1) + ' 互换；规则已重算', 'swap');
         } else {
           toast('已装入 框#' + (f.id + 1), 'ok');
-          pushLog('框#' + (f.id + 1) + ' 换装 ' + Data.label(Data.byUid(game.inv, uid)) + '，规则已重算', 'ok');
         }
       } else {
         toast(r.reason || '无法编排');
+      }
+      hud(game, true);
+      notify();
+    },
+    dragAssign(uid, frameId, slotKey, modIndex) {
+      const game = FW.Game;
+      if (!game) return;
+      const f = game.frames[frameId];
+      if (!f) return;
+      const r = Data.assign(game.frames, f, slotKey, uid, game.inv, modIndex);
+      if (r.ok) {
+        sel = { frame: frameId, slot: slotKey, modIndex };
+        toast(r.swapped ? '已拖拽互换部件' : '已拖拽装入 框#' + (f.id + 1), r.swapped ? 'swap' : 'ok');
+      } else {
+        toast(r.reason || '槽位类型不匹配');
+      }
+      hud(game, true);
+      notify();
+    },
+    unequipSlot(frameId, slotKey, modIndex) {
+      const game = FW.Game;
+      if (!game) return;
+      const f = game.frames[frameId];
+      if (!f) return;
+      if (Data.unequipSlot(game.frames, f, slotKey, game.inv, modIndex)) {
+        toast('已卸回空闲库存', 'ok');
+        sel = { frame: frameId, slot: slotKey, modIndex: undefined };
+      }
+      hud(game, true);
+      notify();
+    },
+    unequipAllOptional(frameId) {
+      const game = FW.Game;
+      if (!game) return;
+      const f = game.frames[frameId];
+      if (!f) return;
+      const n = Data.unequipAllOptional(game.frames, f, game.inv);
+      if (n > 0) {
+        toast('已将 框#' + (f.id + 1) + ' 的 ' + n + ' 枚选装词条卸回库存', 'ok');
+        sel = { frame: frameId, slot: 'mod', modIndex: undefined };
       }
       hud(game, true);
       notify();
@@ -233,6 +290,35 @@
       if (!game) return;
       game.pickReward(index);
       notify();
+    },
+    useItem(idx) {
+      const game = FW.Game;
+      if (!game) return;
+      game.useItem(idx);
+      notify();
+    },
+    quickSettle() {
+      const game = FW.Game;
+      if (!game || !game.started || game.over) return;
+      if (Audio) Audio.unlock();
+      game.gameOver(false);
+      notify();
+    },
+    returnToStart() {
+      const game = FW.Game;
+      if (!game) return;
+      game.started = false;
+      game.over = false;
+      game.paused = true;
+      game.modal = 'start';
+      renderOverlay(game);
+      notify();
+    },
+    openModal(name) {
+      const game = FW.Game;
+      if (!game) return;
+      if (Audio) Audio.unlock();
+      game.openModal(name);
     },
     openAssemble(tabName) {
       const game = FW.Game;
@@ -260,11 +346,11 @@
       game.closeModal();
       notify();
     },
-    start() {
+    start(opt) {
       const game = FW.Game;
       if (!game) return;
       if (Audio) { Audio.unlock(); Audio.play('ui'); }
-      game.newGame();
+      game.newGame(opt);
       notify();
     },
     continueGame() {
@@ -272,6 +358,35 @@
       if (!game) return;
       if (Audio) { Audio.unlock(); Audio.play('ui'); }
       game.resumeSave();
+      notify();
+    },
+    upgradeTalent(id) {
+      if (!Meta) return;
+      const r = Meta.upgradeTalent(id);
+      if (r.ok) toast('长期天赋强化成功 (Lv.' + r.lv + ')', 'ok');
+      else toast(r.reason || '无法强化');
+      if (FW.Game) hud(FW.Game, true);
+      notify();
+    },
+    claimQuest(id) {
+      if (!Meta) return;
+      const r = Meta.claimQuest(id);
+      if (r.ok) toast('已领取长契奖励 +' + r.reward + ' 星徽', 'ok');
+      else toast(r.reason || '尚不可领取');
+      if (FW.Game) hud(FW.Game, true);
+      notify();
+    },
+    claimBounty(id) {
+      const game = FW.Game;
+      if (!game || !game.claimBounty) return;
+      game.claimBounty(id);
+      notify();
+    },
+    solvePuzzle(id, reward) {
+      if (!Meta) return;
+      const r = Meta.solvePuzzle(id, reward);
+      if (r.firstTime) toast('解密成功！永久获得 +' + r.reward + ' 星徽与典籍解锁', 'ok');
+      else toast('验证通过（已完成过该秘钥）', 'ok');
       notify();
     },
     toggleMute() {
@@ -293,7 +408,7 @@
       hud(game, true);
     },
     reset() {
-      sel = { frame: 0, slot: 'c' };
+      sel = { frame: 0, slot: 'c', modIndex: undefined };
       tab = 'assemble';
       logs.length = 0;
       notify();

@@ -116,24 +116,15 @@
         break;
       }
       case 'station': {
-        // Android 15/16 Sputnik 探针 + 双天线 + 对称太阳能翼
-        ctx.fillRect(-s * 0.88, -s * 0.12, s * 0.56, s * 0.24);
-        ctx.fillRect(s * 0.32, -s * 0.12, s * 0.56, s * 0.24);
-        ctx.strokeRect(-s * 0.88, -s * 0.12, s * 0.56, s * 0.24);
-        ctx.strokeRect(s * 0.32, -s * 0.12, s * 0.56, s * 0.24);
-        if (V && V.a15Dome) {
-          ctx.save();
-          ctx.scale(s * 0.7, s * 0.7);
-          ctx.fill(V.a15Dome);
-          ctx.restore();
+        // Android 15/16 Sputnik 探针 + 双天线 + 对称太阳能翼 + 脉冲信标波
+        const pulse = FW.reduced ? 0 : (((FW.Game && FW.Game.time) || 0) * 0.55 + t) % 1;
+        if (V && V.drawSputnikBeacon) {
+          V.drawSputnikBeacon(ctx, s, biome.deco, edge, pulse);
         } else {
+          ctx.fillRect(-s * 0.88, -s * 0.12, s * 0.56, s * 0.24);
+          ctx.fillRect(s * 0.32, -s * 0.12, s * 0.56, s * 0.24);
           ctx.beginPath(); ctx.arc(0, 0, s * 0.26, 0, TAU); ctx.fill();
         }
-        ctx.strokeStyle = biome.deco;
-        ctx.beginPath();
-        ctx.moveTo(-s * 0.12, -s * 0.25); ctx.lineTo(-s * 0.34, -s * 0.62);
-        ctx.moveTo(s * 0.12, -s * 0.25); ctx.lineTo(s * 0.34, -s * 0.62);
-        ctx.stroke();
         break;
       }
       case 'nebula': {
@@ -261,10 +252,11 @@
         ctx.beginPath(); ctx.arc(hx, hy, ch.starR + 5, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
 
-        // 轨道行星（带 AOSP texture_planet17 / bands / offset_circles）
+        // 轨道行星（带 AOSP texture_planet17 / Saturnian 倾斜星环 / 伴月 / 着陆旗）
         const pa = ch.planetAngle + (FW.reduced ? 0 : nowSec * 0.045);
         const plx = hx + Math.cos(pa) * ch.orbitR;
         const ply = hy + Math.sin(pa) * ch.orbitR;
+        const hasRing = ch.planetTex % 2 === 0;
         if (V && V.drawClippedPlanetTexture) {
           V.drawClippedPlanetTexture(
             ctx,
@@ -272,9 +264,12 @@
             ply,
             ch.planetR,
             ch.planetTex,
-            A(b.deco, 0.82),
-            A(cv.groundBase || '#0D141C', 0.42),
-            pa * 0.5
+            A(b.deco, 0.84),
+            A(cv.groundBase || '#0D141C', 0.44),
+            pa * 0.5,
+            undefined,
+            hasRing ? A(cv.origin || b.deco, 0.48) : null,
+            0.28 + (ch.cx % 3) * 0.14
           );
           if (ch.hasFlag && V.drawLandingFlag) {
             V.drawLandingFlag(ctx, plx, ply, ch.planetR, -Math.PI * 0.35, cv.origin || '#61DD82');
@@ -284,25 +279,49 @@
           ctx.beginPath(); ctx.arc(plx, ply, ch.planetR, 0, TAU); ctx.fill();
         }
 
+        // 伴月与微轨（Android 15/17 多体卫星）
+        const moonOrbit = ch.planetR * 2.15;
+        const moonA = pa * -2.2 + ch.planetTex;
+        ctx.save();
+        ctx.strokeStyle = A(b.grid, 0.28);
+        ctx.lineWidth = 0.8;
+        ctx.setLineDash([2, 4]);
+        ctx.beginPath(); ctx.arc(plx, ply, moonOrbit, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = A(cv.onSurface || '#DCEFF5', 0.72);
+        ctx.beginPath();
+        ctx.arc(plx + Math.cos(moonA) * moonOrbit, ply + Math.sin(moonA) * moonOrbit, Math.max(1.8, ch.planetR * 0.22), 0, TAU);
+        ctx.fill();
+        ctx.restore();
+
         for (const d of ch.decos) drawDeco(ctx, d, b, sx + d.x, sy + d.y);
       }
     }
 
-    /* 航志原点：Android 17 结晶靶标 + 母星坐标 */
+    /* 航志原点：Android 14–17 结晶星象仪坐标环 + 极轴刻度 */
     const zx = ox, zy = oy;
-    if (zx > -60 && zx < vw + 60 && zy > -60 && zy < vh + 60) {
+    if (zx > -90 && zx < vw + 90 && zy > -90 && zy < vh + 90) {
       ctx.save();
       ctx.translate(zx, zy);
-      ctx.strokeStyle = A(cv.origin || '#34A853', 0.60); ctx.lineWidth = 1.5;
+      ctx.strokeStyle = A(cv.origin || '#34A853', 0.55); ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(0, 0, 18, 0, TAU); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(-9, 0);
-      ctx.moveTo(9, 0); ctx.lineTo(28, 0);
-      ctx.moveTo(0, -28); ctx.lineTo(0, -9);
-      ctx.moveTo(0, 9); ctx.lineTo(0, 28); ctx.stroke();
+      ctx.strokeStyle = A(cv.origin || '#34A853', 0.24); ctx.lineWidth = 1;
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath(); ctx.arc(0, 0, 34, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      for (let i = 0; i < 12; i++) {
+        const ra = (i / 12) * TAU;
+        const rIn = i % 3 === 0 ? 15 : 29;
+        const rOut = i % 3 === 0 ? 27 : 34;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ra) * rIn, Math.sin(ra) * rIn);
+        ctx.lineTo(Math.cos(ra) * rOut, Math.sin(ra) * rOut);
+        ctx.stroke();
+      }
       if (V && V.a17Spiral) {
         ctx.save();
         ctx.scale(11, 11);
-        ctx.strokeStyle = A(cv.origin || '#61DD82', 0.48);
+        ctx.strokeStyle = A(cv.origin || '#61DD82', 0.52);
         ctx.lineWidth = 0.14;
         ctx.lineCap = 'round';
         ctx.stroke(V.a17Spiral);

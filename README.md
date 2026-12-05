@@ -56,3 +56,36 @@ CI 产物在手机 390 / 桌面 1280 无头 Chromium 下 `#root` 为空、canvas
 
 修复：`theme.js` 的 `contrastText()` 对 `T.canvas` 做空值防御并返回占位对比度，
 `aospTokens.ts` 的 `readThemeSnapshot()` 再包一层安全取值。修复后两档视口正常渲染。
+
+
+---
+
+## 第 2 轮返工（另一个实例迭代版回灌后的全量纠偏）
+
+来源：用户再次上传 `frostwaste-md3e-aosp17 (1).zip.txt`（去后缀后 71 条目，
+`testzip()` 无损坏）。该版本由另一实例扩展了 React 组件层：新增
+`HubModals.tsx`（933 行）、`RuleAssembler.tsx`（757 行）、`meta.js`（长期星徽）、
+`AospStretchList.tsx`，并把 `App.tsx` / HUD / 设置页 / 游戏核心 30 余文件一并改写。
+
+**功能全量保留**，但比对 `main@8eeb5cc2`（上一轮已按 AOSP17 补齐版）后发现
+多处已修问题卷土重来，本轮逐项改回，未做「改良」，一律按原码/真源回抄：
+
+| 退化项 | 本轮处置 |
+|---|---|
+| `.env.example` / `metadata.json` / `bun.lock` / `package.json` 的 `react-example` + 7 个零引用依赖 / `vite.config.ts` 的 `DISABLE_HMR` 与 `copy-unbundled-src-assets` / `.gitignore` 的 `!.env.example` | 模板 3 文件删除；配置按上一轮修正版回抄，版本号一个未动 |
+| `.github/workflows/deploy-pages.yml`、`README.md`、`PORTING-NOTES.md` 丢失（「只剩不带点文件」） | 三份全部回灌，Pages 自动部署链恢复 |
+| `vite.config.ts` 无 `base: './'` | 回灌，Pages 子路径不再 404 |
+| 10 处自创过冲 `cubic-bezier(0.2,1.2/1.3/1.35/1.15,…)`（Button/ButtonGroup/Card/Dialog/Slider×2/Snackbar/`#stickKnob`） | 全部改 `cubic-bezier(0.05,0.7,0.1,1)` 单调收束 |
+| `aospDialogIn` 65% 回弹 `translateY(-2px) scale(1.008)` | 改 `from translateY(12px)` → `to 0`，无缩放无过冲 |
+| `theme.js` 头部退回「CSS radial-gradient 近似 / 分块哈希近似」声明，并重新加回 `spawnRipple` 空壳与 `else spawnRipple` 降级 | 声明改 AOSP17 真源；删空壳，涟漪唯一驱动 `FW.Ripple`（WebGL2 真移植） |
+| `theme.js` 与 `aospTokens.ts` 双双删掉 `T.canvas` 空值防御 → 首帧白屏回归 | 两处防御回灌 |
+| `--md-sys-elevation-*` 加重成多层复古阴影；新增全局 `button:focus-visible` 亮框 | 阴影回退极淡单层（可一定程度保留）；焦点环只留 `.aosp-btn:focus-visible` |
+| `.aosp-btn:active` 状态层 `0.12`、开关 halo `0.14`（非真值） | 按 StateTokens 改 `0.10` / `0.08` |
+| `AospSwitch.tsx` 注释仍写 16dp 三态（实现已是 24/24/28） | 注释改 24/24/28，注明 16dp 是未启用的真源变体 |
+| 设置页与装配页拼盘 fallback 写死 `#667788` / `#334455` 自造色 | 改 `aospPreviewFallback()`：c0==c1 同源，c2/c3 由同一 HCT 种子派生 |
+
+**未动**：新增的全部玩法/组件功能、AOSP17 真源资产、依赖版本、游戏数值；
+**未新增**任何渐变色（UI 层扫描 0 命中，画布暗角与 2D 降级粒子属渲染层，保留）。
+
+全量闸：模板残留 0、自创过冲 0、CSS 渐变 0、近似空壳 0、16dp 变体注释 0、
+`node --check` 全部 .js 通过。

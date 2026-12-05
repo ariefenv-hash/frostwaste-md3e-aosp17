@@ -1,13 +1,12 @@
 import React from 'react';
 
 /**
- * Vector emblems & icons ported directly from AOSP 17 (android-17.0.0_r1):
- * - packages/EasterEgg/res/drawable/android17_patch_adaptive_foreground.xml
- * - packages/EasterEgg/res/drawable/android17_patch_monochrome.xml
- * - packages/EasterEgg/res/drawable/android16_patch_adaptive_foreground.xml
- * - packages/EasterEgg/res/drawable/android15_patch_adaptive_foreground.xml
- * - packages/EasterEgg/res/drawable/ic_spacecraft_filled.xml
- * - packages/EasterEgg/res/drawable/ic_planet_*.xml
+ * Vector emblems & spacecraft/orbital icons ported from AOSP 14–17 Easter Eggs:
+ * - Android 14 (UpsideDownCake): android14_patch_* Apollo/Spaceflight triangle capsule badge
+ * - Android 15 (VanillaIceCream): android15_patch_* Sputnik dipole probe & star arc
+ * - Android 16 (Baklava): android16_patch_* Orbital crescent eclipse & rocket bow
+ * - Android 17 (Cinnamon Bun): android17_patch_* Crystalline polyhedral corona & spiral storm
+ * - Landroid Assets.kt: spaceshipPath + spaceshipLegs + canopy visor + thrust plume
  */
 
 export const AOSP_SPACESHIP_PATH =
@@ -16,7 +15,9 @@ export const AOSP_SPACESHIP_PATH =
 export const AOSP_SPACESHIP_LEGS_PATH =
   'M-7 -6.5l-3.5 0l-1 -2l0 4l1 -2ZM-7 6.5l-3.5 0l-1 -2l0 4l1 -2Z';
 
-// Exact spiral storm & streaks from android17_patch_adaptive_foreground.xml
+export const AOSP_SPACESHIP_VISOR_PATH =
+  'M2.2 -4.2 L6.4 -4.2 A4.2 4.2 0 0 1 6.4 4.2 L2.2 4.2 Z';
+
 const A17_SPIRAL_CORE =
   'M69.433 64.9271C53.173 81.1872 31.4413 60.2465 45.3868 46.3009C58.0335 33.6542 73.3702 48.3812 63.9081 58.9378C54.8306 69.0653 43.5472 57.2484 52.6301 49.9288C57.3957 46.0883 62.9004 52.5954 57.0534 55.8174';
 
@@ -29,7 +30,6 @@ const A17_SPIRAL_ACCENTS = [
   'M69.918 52.3147L72.9142 49.3184',
 ];
 
-// Outer faceted polyhedral ring from android17_patch_adaptive_foreground.xml (subset of radial crystalline facets)
 const A17_FACETS_INNER = [
   'M73,54L54,35L35,54L54,73L73,54Z',
   'M44.5,44.5L54,44.5L44.5,54Z',
@@ -60,18 +60,25 @@ const A17_FACETS_OUTER = [
   'M21.6765 57.2644L19.5575 61.5198C18.7524 63.1369 19.3112 65.1012 20.8472 66.0522L24.889 68.5549L25.4698 62.2875Z',
 ];
 
+const DIAL_TICKS = Array.from({ length: 24 }, (_, i) => {
+  const rad = (i / 24) * Math.PI * 2;
+  const r1 = i % 2 === 0 ? 43.5 : 45.5;
+  const r2 = 48.2;
+  return {
+    x1: (54 + Math.cos(rad) * r1).toFixed(1),
+    y1: (54 + Math.sin(rad) * r1).toFixed(1),
+    x2: (54 + Math.cos(rad) * r2).toFixed(1),
+    y2: (54 + Math.sin(rad) * r2).toFixed(1),
+    major: i % 2 === 0,
+  };
+});
+
 export const A17PatchEmblem: React.FC<{
   size?: number;
   className?: string;
   animate?: boolean;
 }> = ({ size = 96, className = '', animate = true }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 108 108"
-    className={className}
-    aria-hidden="true"
-  >
+  <svg width={size} height={size} viewBox="0 0 108 108" className={className} aria-hidden="true">
     <circle
       cx="54"
       cy="54"
@@ -80,6 +87,19 @@ export const A17PatchEmblem: React.FC<{
       stroke="var(--md-sys-color-outline-variant)"
       strokeWidth="1.5"
     />
+    {/* Android 14-17 Universe.kt orbital compass dial ticks */}
+    {DIAL_TICKS.map((t, i) => (
+      <line
+        key={i}
+        x1={t.x1}
+        y1={t.y1}
+        x2={t.x2}
+        y2={t.y2}
+        stroke={t.major ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-outline-variant)'}
+        strokeWidth={t.major ? '1.3' : '0.8'}
+        strokeOpacity={t.major ? 0.65 : 0.45}
+      />
+    ))}
     <g
       style={
         animate
@@ -131,6 +151,61 @@ export const A17PatchEmblem: React.FC<{
   </svg>
 );
 
+/* Android 14 UpsideDownCake Spaceflight Mission Triangle Patch */
+export const A14RocketEmblem: React.FC<{ size?: number; className?: string }> = ({
+  size = 44,
+  className = '',
+}) => (
+  <svg width={size} height={size} viewBox="0 0 108 108" className={className} aria-hidden="true">
+    <path
+      d="M54 12 L94 82 C96 86 93 91 88 91 L20 91 C15 91 12 86 14 82 Z"
+      fill="var(--md-sys-color-surface-container-highest)"
+      stroke="var(--md-sys-color-primary)"
+      strokeWidth="3.5"
+      strokeLinejoin="round"
+    />
+    <circle cx="54" cy="48" r="18" fill="var(--md-sys-color-primary-container)" />
+    <ellipse
+      cx="54"
+      cy="56"
+      rx="26"
+      ry="9"
+      transform="rotate(-24 54 56)"
+      fill="none"
+      stroke="var(--md-sys-color-tertiary)"
+      strokeWidth="3"
+    />
+    <g transform="translate(54 54) rotate(-45) scale(1.35)">
+      <path d={AOSP_SPACESHIP_PATH} fill="var(--md-sys-color-primary)" />
+      <path d={AOSP_SPACESHIP_VISOR_PATH} fill="var(--md-sys-color-on-primary)" opacity="0.85" />
+    </g>
+  </svg>
+);
+
+/* Android 15 VanillaIceCream Sputnik Orbit Patch */
+export const A15SputnikEmblem: React.FC<{ size?: number; className?: string }> = ({
+  size = 44,
+  className = '',
+}) => (
+  <svg width={size} height={size} viewBox="0 0 108 108" className={className} aria-hidden="true">
+    <circle
+      cx="54"
+      cy="54"
+      r="44"
+      fill="var(--md-sys-color-surface-container-highest)"
+      stroke="var(--md-sys-color-outline)"
+      strokeWidth="2.5"
+      strokeDasharray="6 5"
+    />
+    <rect x="18" y="48" width="22" height="10" rx="2" fill="var(--md-sys-color-secondary-container)" stroke="var(--md-sys-color-primary)" strokeWidth="2" />
+    <rect x="68" y="48" width="22" height="10" rx="2" fill="var(--md-sys-color-secondary-container)" stroke="var(--md-sys-color-primary)" strokeWidth="2" />
+    <circle cx="54" cy="53" r="14" fill="var(--md-sys-color-primary)" />
+    <line x1="48" y1="42" x2="36" y2="20" stroke="var(--md-sys-color-tertiary)" strokeWidth="3" strokeLinecap="round" />
+    <line x1="60" y1="42" x2="72" y2="20" stroke="var(--md-sys-color-tertiary)" strokeWidth="3" strokeLinecap="round" />
+    <circle cx="54" cy="53" r="5" fill="var(--md-sys-color-on-primary)" />
+  </svg>
+);
+
 export const A16OrbitEmblem: React.FC<{ size?: number; className?: string }> = ({
   size = 28,
   className = '',
@@ -158,16 +233,18 @@ export const SpacecraftIcon: React.FC<{ size?: number; className?: string }> = (
   size = 20,
   className = '',
 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
-    <g transform="translate(10, 12)">
-      <path
-        d={AOSP_SPACESHIP_PATH}
-        fill="currentColor"
-        fillOpacity="0.18"
-        stroke="currentColor"
-        strokeWidth="2"
-      />
-    </g>
+  <svg width={size} height={size} viewBox="-16 -14 34 28" className={className} aria-hidden="true">
+    {/* Thruster plume + landing struts + A14-17 Landroid capsule ship */}
+    <path d="M-7.2 0 L-13.5 -3 L-11 0 L-13.5 3 Z" fill="var(--md-sys-color-tertiary)" opacity="0.88" />
+    <path d={AOSP_SPACESHIP_LEGS_PATH} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+    <path
+      d={AOSP_SPACESHIP_PATH}
+      fill="currentColor"
+      fillOpacity="0.22"
+      stroke="currentColor"
+      strokeWidth="2"
+    />
+    <path d={AOSP_SPACESHIP_VISOR_PATH} fill="currentColor" fillOpacity="0.72" />
   </svg>
 );
 
@@ -176,13 +253,14 @@ export const PlanetRingIcon: React.FC<{ size?: number; className?: string }> = (
   className = '',
 }) => (
   <svg width={size} height={size} viewBox="0 0 108 108" className={className} aria-hidden="true">
-    <circle cx="54" cy="54" r="34" fill="none" stroke="currentColor" strokeWidth="6" />
+    <ellipse cx="54" cy="54" rx="46" ry="15" transform="rotate(-18 54 54)" fill="none" stroke="currentColor" strokeWidth="4.5" opacity="0.55" />
+    <circle cx="54" cy="54" r="28" fill="none" stroke="currentColor" strokeWidth="6" />
     <path
       d={A17_SPIRAL_CORE}
-      transform="translate(-14,-14) scale(1.25)"
+      transform="translate(-4,-4) scale(1.06)"
       fill="none"
       stroke="currentColor"
-      strokeWidth="5"
+      strokeWidth="4.8"
       strokeLinecap="round"
     />
   </svg>

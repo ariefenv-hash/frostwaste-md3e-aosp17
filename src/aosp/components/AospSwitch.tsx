@@ -19,7 +19,8 @@ export interface AospSwitchProps {
 /**
  * Exact port of androidx.compose.material3.Switch & SwitchTokens.kt:
  * - Track: 52dp × 32dp, outline 2dp when unchecked
- * - Thumb: 16dp (unchecked) / 24dp (checked or unchecked+icon) / 28dp (pressed)
+ * - Thumb: 24dp unchecked (showUncheckedIcon=true) / 24dp checked / 28dp pressed
+ *   （16dp 仅用于显式关闭未选图标的真源变体，本组件不启用）
  * - State layer halo: 40dp centered on thumb
  * - Interactive tap + pointer drag/fling with Expressive SpringFastSpatial solver
  */
@@ -41,13 +42,7 @@ export const AospSwitch: React.FC<AospSwitchProps> = ({
   const travel = checkedThumbX - uncheckedThumbX; // 20px
 
   const [thumbFraction, setThumbFraction] = useState(checked ? 1 : 0);
-  const [thumbDiameter, setThumbDiameter] = useState<number>(
-    checked
-      ? AOSP_SWITCH_TOKENS.SelectedHandleSize
-      : showIcons
-        ? AOSP_SWITCH_TOKENS.SelectedHandleSize
-        : AOSP_SWITCH_TOKENS.UnselectedHandleSize
-  );
+  const [thumbDiameter, setThumbDiameter] = useState<number>(AOSP_SWITCH_TOKENS.SelectedHandleSize);
 
   const posSpring = useRef<SpringState>({
     value: checked ? 1 : 0,
@@ -67,13 +62,10 @@ export const AospSwitch: React.FC<AospSwitchProps> = ({
   }>({ active: false, startX: 0, startFrac: checked ? 1 : 0, moved: false });
   const rafRef = useRef<number>(0);
 
+  // AOSP 17 Md3Switch.tsx: unchecked & checked both 24dp (showUncheckedIcon=true), pressed 28dp
   const targetSize = pressed
     ? AOSP_SWITCH_TOKENS.PressedHandleSize
-    : checked
-      ? AOSP_SWITCH_TOKENS.SelectedHandleSize
-      : showIcons
-        ? AOSP_SWITCH_TOKENS.SelectedHandleSize
-        : AOSP_SWITCH_TOKENS.UnselectedHandleSize;
+    : AOSP_SWITCH_TOKENS.SelectedHandleSize;
 
   useEffect(() => {
     if (!dragRef.current.active) {
@@ -106,7 +98,9 @@ export const AospSwitch: React.FC<AospSwitchProps> = ({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabled) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
     setPressed(true);
     dragRef.current = {
       active: true,
@@ -202,7 +196,7 @@ export const AospSwitch: React.FC<AospSwitchProps> = ({
           backgroundColor: activeVisual
             ? 'var(--md-sys-color-primary)'
             : 'var(--md-sys-color-on-surface)',
-          opacity: pressed ? 0.14 : hovered ? 0.08 : 0,
+          opacity: pressed ? 0.10 : hovered ? 0.08 : 0, // StateTokens Pressed .10 / Hover .08
         }}
       />
 

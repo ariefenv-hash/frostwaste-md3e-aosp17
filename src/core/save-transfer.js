@@ -13,6 +13,7 @@
   const KEY_SAVE = 'frostwaste.save.v1';
   const KEY_BEST = 'frostwaste.best.v1';
   const KEY_THEME = 'frostwaste.theme.v1';
+  const KEY_META = 'frostwaste.meta.v1';
   let writeLock = false;   // 导入后重载前，阻止任何自动保存覆盖新档
 
   function fnv1a(str) {
@@ -61,6 +62,7 @@
       format: FORMAT, formatVersion: VERSION, exportedAt: new Date().toISOString(),
       app: { name: '星墟 · 轨道航志', saveKey: KEY_SAVE },
       game: gameEnvelope(),
+      meta: (() => { try { return JSON.parse(get(KEY_META) || 'null'); } catch (e) { return null; } })(),
       best: get(KEY_BEST),
       settings: (() => { try { return JSON.parse(get(KEY_THEME) || 'null'); } catch (e) { return null; } })(),
       wallpaper: wallpaperDataUrl(),
@@ -97,36 +99,38 @@
     if (s.length > MAX_BYTES) throw new Error('文件超过 32MB，疑似不是存档');
     let doc; try { doc = JSON.parse(s); } catch (e) { throw new Error('不是有效的 JSON 文件'); }
     const o = asObj(doc); if (!o) throw new Error('存档内容格式不正确');
-    let game = null, settings = null, wallpaper = null, best = null, kind, exportedAt = null;
+    let game = null, meta = null, settings = null, wallpaper = null, best = null, kind, exportedAt = null;
     if (o.format === FORMAT) {
       if (o.formatVersion !== VERSION) throw new Error('存档包版本 v' + o.formatVersion + ' 不兼容');
       kind = '完整航志包'; exportedAt = o.exportedAt || null;
       game = o.game ? normalizeGame(o.game) : null;
+      meta = asObj(o.meta);
       settings = asObj(o.settings);
       wallpaper = typeof o.wallpaper === 'string' && o.wallpaper.startsWith('data:') ? o.wallpaper : null;
       best = o.best != null ? String(o.best) : null;
-      if (!game && !settings && !wallpaper) throw new Error('存档包内没有可恢复的数据');
+      if (!game && !meta && !settings && !wallpaper) throw new Error('存档包内没有可恢复的数据');
     } else if (o.state && (o.checksum || o.version)) {
       kind = '裸存档信封'; game = normalizeGame(o);
     } else if (looksLikeState(o)) {
       kind = '纯进度 JSON'; game = { version: 1, checksum: fnv1a(JSON.stringify(o)), state: o };
     } else throw new Error('无法识别的存档格式');
     const st = game && game.state;
-    return { game, settings, wallpaper, best, kind, summary: {
+    return { game, meta, settings, wallpaper, best, kind, summary: {
       kind, exportedAt,
       time: st && typeof st.time === 'number' ? st.time : null,
       kills: st && typeof st.kills === 'number' ? st.kills : null,
       crystals: st && typeof st.crystals === 'number' ? st.crystals : null,
-      hasGame: !!game, hasSettings: !!settings, hasWallpaper: !!wallpaper,
+      hasGame: !!game, hasMeta: !!meta, hasSettings: !!settings, hasWallpaper: !!wallpaper,
     }};
   }
   /** 全部解码完成才加锁落地；任何一步失败零写入。 */
   async function apply(parsed) {
     let wpBlob = null;
-    if (parsed.wallpaper) wpBlob = dataUrlToBlob(parsed.wallpaper); // 先解码，失败则零写入
+    if (parsed.wallpaper) wpBlob = dataUrlToBlob(parsed.wallpaper);
     writeLock = true;
     try {
       if (parsed.settings) set(KEY_THEME, JSON.stringify(parsed.settings));
+      if (parsed.meta) set(KEY_META, JSON.stringify(parsed.meta));
       if (parsed.best !== null) set(KEY_BEST, parsed.best);
       if (parsed.game) set(KEY_SAVE, JSON.stringify(parsed.game.state));
       if (wpBlob) {

@@ -105,7 +105,7 @@ export function AospButtonGroup<T extends string = string>({
   return (
     <div
       role="group"
-      className={`inline-flex items-stretch ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`relative inline-flex items-stretch ${fullWidth ? 'w-full' : ''} ${className}`}
       style={{ gap: `${AOSP_CONNECTED_BUTTON_GROUP_TOKENS.BetweenSpace}px` }}
     >
       {options.map((opt, idx) => {
@@ -153,7 +153,7 @@ export function AospButtonGroup<T extends string = string>({
                 ? 'var(--m3e-on-filled, var(--md-sys-color-on-primary))'
                 : 'var(--md-sys-color-on-surface)',
               transition:
-                'border-radius calc(200ms * var(--m3e-motion-scale, 1)) cubic-bezier(0.05, 0.7, 0.1, 1), background-color 180ms ease, color 180ms ease',
+                'border-radius calc(220ms * var(--m3e-motion-scale, 1)) cubic-bezier(0.05, 0.7, 0.1, 1), background-color 180ms ease, color 180ms ease, transform 150ms ease',
             }}
           >
             <span aria-hidden="true" className="aosp-state-layer pointer-events-none absolute inset-0" />

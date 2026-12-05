@@ -15,3 +15,5 @@ export * from './components/AospCard';
 export * from './components/AospTabs';
 export * from './components/AospFloatingToolbar';
 export * from './components/AospSnackbar';
+export * from './components/AospStretchList';
+

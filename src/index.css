@@ -10,6 +10,7 @@
   --m3e-wallpaper-blur: 18px;
   --m3e-wallpaper-dim: 0.72;
 
+  /* 阴影按「一定程度保留」：极淡单层，不加复古重阴影、不加渐变 */
   --md-sys-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.10);
   --md-sys-elevation-2: 0 1px 3px rgba(0, 0, 0, 0.12);
   --md-sys-elevation-3: 0 2px 6px rgba(0, 0, 0, 0.14);
@@ -76,19 +77,30 @@ body,
   z-index: 2;
 }
 
-/* Material 3 State Layer */
+/* Material 3 State Layer (androidx.compose.material3.tokens.StateTokens) */
 .aosp-state-layer {
   background-color: currentColor;
   opacity: 0;
-  transition: opacity 150ms ease;
+  transition: opacity calc(160ms * var(--m3e-motion-scale, 1)) cubic-bezier(0.2, 0, 0, 1);
 }
 
 .aosp-btn:hover > .aosp-state-layer {
   opacity: 0.08;
 }
 
+/* StateTokens: Hover .08 / Focus .10 / Pressed .10 / Dragged .16 */
+.aosp-btn:active > .aosp-state-layer {
+  opacity: 0.10;
+}
+
 .aosp-btn:focus-visible > .aosp-state-layer {
-  opacity: 0.12;
+  opacity: 0.10;
+}
+
+/* 只保留键盘焦点环；鼠标按压不触发 :focus-visible，避免亮色白闪 */
+.aosp-btn:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
 }
 
 /* M3 Scrollbars */

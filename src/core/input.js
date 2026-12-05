@@ -38,12 +38,14 @@
         if (!G.over && (G.modal === null || G.modal === 'assemble')) G.openModal('assemble');
       } else if (k === ' ' || k === 'shift') {
         if (!G.modal && !G.over) { FW.Audio.unlock(); FW.Ent.doDash(G); }
+      } else if (k === '1' || k === '2' || k === '3') {
+        if (!G.modal && !G.over && G.useItem) { FW.Audio.unlock(); G.useItem(Number(k) - 1); }
       } else if (k === 'm') {
         FW.Audio.setMuted(!FW.Audio.muted);
         if (FW.UI) FW.UI.renderOverlay(G);
       } else if (k === 'r' && G.over) {
-        G.newGame();
-      } else if (k === 'escape' && (G.modal === 'assemble' || G.modal === 'settings')) {
+        G.newGame({ mode: G.mode, stageId: G.stageId });
+      } else if (k === 'escape' && G.modal && G.modal !== 'start' && G.modal !== 'over' && G.modal !== 'reward') {
         G.closeModal();
       }
     });

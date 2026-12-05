@@ -14,6 +14,7 @@ import './theme/fonts.js';
 import './theme/theme.js';
 
 import './core/audio.js';
+import './core/meta.js';
 import './core/data.js';
 import './core/effects.js';
 import './core/world.js';
