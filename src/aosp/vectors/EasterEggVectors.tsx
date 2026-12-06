@@ -1,6 +1,7 @@
 import React from 'react';
 import { PatchSvg } from './PatchVector';
 import { A17_PLATLOGO_PATHS, PLATLOGO_VIEWBOX } from './platlogoPaths';
+import type { VNode } from './patchDrawables';
 
 /**
  * Vector emblems & spacecraft/orbital icons ported from AOSP 14–17 Easter Eggs:
@@ -66,96 +67,68 @@ const A17_FACETS_OUTER = [
   'M21.6765 57.2644L19.5575 61.5198C18.7524 63.1369 19.3112 65.1012 20.8472 66.0522L24.889 68.5549L25.4698 62.2875Z',
 ];
 
-const DIAL_TICKS = Array.from({ length: 24 }, (_, i) => {
-  const rad = (i / 24) * Math.PI * 2;
-  const r1 = i % 2 === 0 ? 43.5 : 45.5;
-  const r2 = 48.2;
-  return {
-    x1: (54 + Math.cos(rad) * r1).toFixed(1),
-    y1: (54 + Math.sin(rad) * r1).toFixed(1),
-    x2: (54 + Math.cos(rad) * r2).toFixed(1),
-    y2: (54 + Math.sin(rad) * r2).toFixed(1),
-    major: i % 2 === 0,
-  };
-});
+
+/**
+ * 主驾舱主视觉 · Android 17 Cinnamon Bun 原生 adaptive icon
+ *
+ * 三层全部为真源，无自造几何：
+ *  1. android17_patch_adaptive_background.xml（70 路径：深空底 + 17 星三层花瓣）
+ *  2. android17_patch_adaptive_foreground.xml（24 路径：#34A853 Planet 17 螺旋）
+ *  3. core/res/res/drawable-nodpi/platlogo.xml 的 starfield 组（17 颗菱形星，
+ *     512→108 归一化）作为舷窗外圈刻度 —— 替换此前自造的 24 等分圆刻度
+ * animate 时只让星环缓慢旋转，徽章本体保持真源静止构图。
+ */
+const A17_STARFIELD_VNODE: VNode = {
+  t: 'group',
+  transform: [['scaleX', 108 / 512], ['scaleY', 108 / 512]],
+  children: A17_PLATLOGO_PATHS.filter((x) => x.group.includes('starfield')).map((x) => ({
+    t: 'path' as const,
+    d: x.d,
+    ...(x.fill ? { fill: { hex: x.fill } } : {}),
+    ...(x.stroke ? { stroke: { hex: x.stroke }, strokeWidth: String(x.strokeWidth ?? 2) } : {}),
+    ...(x.strokeLineCap ? { strokeLinecap: x.strokeLineCap } : {}),
+  })),
+};
 
 export const A17PatchEmblem: React.FC<{
   size?: number;
   className?: string;
   animate?: boolean;
-}> = ({ size = 96, className = '', animate = true }) => (
-  <svg width={size} height={size} viewBox="0 0 108 108" className={className} aria-hidden="true">
-    <circle
-      cx="54"
-      cy="54"
-      r="49"
-      fill="var(--md-sys-color-surface-container-highest)"
-      stroke="var(--md-sys-color-outline-variant)"
-      strokeWidth="1.5"
+  /** 'full' 三层 | 'mono' 原生单色层 | 'fg' 仅前景 */
+  layer?: 'full' | 'mono' | 'fg';
+}> = ({ size = 96, className = '', animate = true, layer = 'full' }) => {
+  const spin: React.CSSProperties | undefined = animate
+    ? { transformOrigin: '54px 54px', animation: 'a17FacetSpin 72s linear infinite' }
+    : undefined;
+  if (layer === 'mono') {
+    return (
+      <PatchSvg size={size} className={className} title="Android 17 Cinnamon Bun patch"
+        layers={['android17_patch_monochrome']} />
+    );
+  }
+  if (layer === 'fg') {
+    return (
+      <PatchSvg size={size} className={className} title="Android 17 Cinnamon Bun patch"
+        layers={['android17_patch_adaptive_foreground']} />
+    );
+  }
+  return (
+    <PatchSvg
+      size={size}
+      className={className}
+      title="Android 17 Cinnamon Bun patch"
+      layers={[
+        'android17_patch_adaptive_background',
+        'android17_patch_adaptive_foreground',
+        A17_STARFIELD_VNODE,
+      ]}
+      layerStyle={[undefined, undefined, spin]}
     />
-    {/* Android 14-17 Universe.kt orbital compass dial ticks */}
-    {DIAL_TICKS.map((t, i) => (
-      <line
-        key={i}
-        x1={t.x1}
-        y1={t.y1}
-        x2={t.x2}
-        y2={t.y2}
-        stroke={t.major ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-outline-variant)'}
-        strokeWidth={t.major ? '1.3' : '0.8'}
-        strokeOpacity={t.major ? 0.65 : 0.45}
-      />
-    ))}
-    <g
-      style={
-        animate
-          ? { transformOrigin: '54px 54px', animation: 'a17FacetSpin 36s linear infinite' }
-          : undefined
-      }
-    >
-      {A17_FACETS_OUTER.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill={i % 2 === 0 ? 'var(--md-sys-color-tertiary)' : 'var(--md-sys-color-tertiary-container)'}
-          opacity={i % 2 === 0 ? 0.86 : 0.72}
-        />
-      ))}
-      {A17_FACETS_INNER.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill={i === 0 ? 'var(--md-sys-color-secondary-container)' : 'var(--md-sys-color-primary-container)'}
-          opacity={0.78}
-        />
-      ))}
-    </g>
-    <circle
-      cx="54"
-      cy="54"
-      r="21.5"
-      fill="var(--md-sys-color-primary-container)"
-      stroke="var(--md-sys-color-primary)"
-      strokeWidth="2.5"
-    />
-    <g
-      fill="none"
-      stroke="var(--md-sys-color-primary)"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      style={
-        animate
-          ? { transformOrigin: '54px 54px', animation: 'a17SpiralSpin 22s linear infinite reverse' }
-          : undefined
-      }
-    >
-      <path d={A17_SPIRAL_CORE} />
-      {A17_SPIRAL_ACCENTS.map((d, i) => (
-        <path key={i} d={d} strokeWidth="2.2" opacity="0.85" />
-      ))}
-    </g>
-  </svg>
-);
+  );
+};
+
+/* ---- A14 / A15 / A16 / A17：原生 adaptive icon 三层 ---- */
+
 
 /* ---- A14 / A15：原生 adaptive icon 三层（背景 + 前景 / 单色）---- */
 
@@ -216,6 +189,31 @@ export const A15SputnikEmblem: React.FC<PatchEmblemProps> = ({
   />
 );
 
+export const A16PatchEmblem: React.FC<PatchEmblemProps> = ({
+  size = 44,
+  className = '',
+  layer = 'full',
+  tint,
+}) => (
+  <PatchSvg
+    size={size}
+    className={className}
+    tint={tint}
+    title="Android 16 Baklava patch"
+    layers={
+      layer === 'mono'
+        ? ['android16_patch_monochrome']
+        : layer === 'fg'
+          ? ['android16_patch_adaptive_foreground']
+          : [
+              'android16_patch_adaptive_background',
+              'android16_patch_adaptive_foreground',
+            ]
+    }
+  />
+);
+
+
 /* ---- A16 Baklava：轨道彗弧 + 火箭结（真源 pathData，保持既有逐值提取）---- */
 
 export const A16OrbitEmblem: React.FC<{ size?: number; className?: string }> = ({
@@ -275,9 +273,16 @@ export const SpacecraftIcon: React.FC<{ size?: number; className?: string }> = (
   className = '',
 }) => (
   <svg width={size} height={size} viewBox="-16 -14 34 28" className={className} aria-hidden="true">
-    {/* Thruster plume + landing struts + A14-17 Landroid capsule ship */}
+    {/* landroid/Assets.kt 真源：推进焰 → 着陆支架 → 舱体 → 面罩；
+        装点层：瞄准环 / 侧稳定翼 / 舱体中线 / 面罩高光（与 drawSpaceshipFull 同源） */}
     <path d="M-7.2 0 L-13.5 -3 L-11 0 L-13.5 3 Z" fill="var(--md-sys-color-tertiary)" opacity="0.88" />
+    <path d="M-7.2 0 L-11.4 -1.5 L-9.9 0 L-11.4 1.5 Z" fill="#FFFFFF" opacity="0.9" />
+    <g stroke="currentColor" fill="none" opacity="0.62" strokeWidth="0.7">
+      <path d="M15.5 0 L22 0 M18.8 -2.6 L18.8 2.6" />
+      <path d="M14.8 0 A14.8 14.8 0 0 1 13.4 6.2" />
+    </g>
     <path d={AOSP_SPACESHIP_LEGS_PATH} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+    <path d="M-5.8 -9.2 h4.4 v1.3 h-4.4 Z M-5.8 7.9 h4.4 v1.3 h-4.4 Z" fill="currentColor" opacity="0.5" />
     <path
       d={AOSP_SPACESHIP_PATH}
       fill="currentColor"
@@ -285,9 +290,13 @@ export const SpacecraftIcon: React.FC<{ size?: number; className?: string }> = (
       stroke="currentColor"
       strokeWidth="2"
     />
-    <path d={AOSP_SPACESHIP_VISOR_PATH} fill="currentColor" fillOpacity="0.72" />
+    <path d="M0.083 -8 L0.083 8" stroke="currentColor" strokeWidth="0.7" opacity="0.35" />
+    <path d={AOSP_SPACESHIP_VISOR_PATH} fill="currentColor" fillOpacity="0.72" stroke="currentColor" strokeWidth="0.8" />
+    <path d="M3.4 -2.5 L6.6 -1.3" stroke="var(--md-sys-color-on-primary)" strokeWidth="0.8" opacity="0.85" />
   </svg>
 );
+
+
 
 export const PlanetRingIcon: React.FC<{ size?: number; className?: string }> = ({
   size = 20,

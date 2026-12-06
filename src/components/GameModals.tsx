@@ -16,7 +16,7 @@ import {
   Home,
 } from 'lucide-react';
 import {
-  A16OrbitEmblem,
+  A16PatchEmblem,
   A17PatchEmblem,
   AospButton,
   AospCard,
@@ -271,7 +271,7 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
         maxWidth={800}
         closeOnScrim={false}
         showCloseButton={false}
-        icon={<A16OrbitEmblem size={24} />}
+        icon={<A16PatchEmblem size={24} />}
         title="遗物匣开启 · 三选一"
         subtitle={`${game.rewardReason || '阶段奖励'} · 任何奖励永不作废`}
       >

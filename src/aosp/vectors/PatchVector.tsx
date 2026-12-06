@@ -99,6 +99,8 @@ export interface PatchSvgProps {
   className?: string;
   tint?: string;
   title?: string;
+  /** 逐层包裹 <g style>（只做旋转/透明度等呈现，不改 pathData） */
+  layerStyle?: Array<React.CSSProperties | undefined>;
 }
 
 /** 把一层或多层 AOSP vector drawable 叠进同一个 108×108 视口。 */
@@ -108,6 +110,7 @@ export const PatchSvg: React.FC<PatchSvgProps> = ({
   className = '',
   tint,
   title,
+  layerStyle,
 }) => {
   const raw = useId();
   const uid = `p${raw.replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -123,9 +126,14 @@ export const PatchSvg: React.FC<PatchSvgProps> = ({
       {title ? <title>{title}</title> : null}
       {layers.map((layer, i) => {
         const node = typeof layer === 'string' ? AOSP_PATCH_DRAWABLES[layer] : layer;
-        return node ? (
-          <NodeView key={i} node={node} uid={uid} idx={`L${i}`} tint={tint} />
-        ) : null;
+        if (!node) return null;
+        const style = layerStyle?.[i];
+        const view = <NodeView node={node} uid={uid} idx={`L${i}`} tint={tint} />;
+        return style ? (
+          <g key={i} style={style}>{view}</g>
+        ) : (
+          <g key={i}>{view}</g>
+        );
       })}
     </svg>
   );

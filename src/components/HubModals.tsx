@@ -13,7 +13,7 @@ import {
 import {
   A14RocketEmblem,
   A15SputnikEmblem,
-  A16OrbitEmblem,
+  A16PatchEmblem,
   A17PatchEmblem,
   AospButton,
   AospButtonGroup,
@@ -203,7 +203,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
       maxWidth={980}
       onClose={() => UI.closeModal()}
       showCloseButton={true}
-      icon={<A16OrbitEmblem size={22} />}
+      icon={<A16PatchEmblem size={22} />}
       title={titleMap[section]}
       subtitle={`持有星徽 ${metaState?.emblems ?? 0} · 累计出航 ${metaState?.totalRuns ?? 0} 次`}
       headerActions={
@@ -432,7 +432,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                       <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>双极信标</span>
                     </div>
                     <div className="p-2 flex flex-col items-center gap-1" style={{ borderRadius: '10px', backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}>
-                      <A16OrbitEmblem size={44} />
+                      <A16PatchEmblem size={44} />
                       <span className="font-semibold">A16 彗弧日蚀</span>
                       <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>自动巡航</span>
                     </div>

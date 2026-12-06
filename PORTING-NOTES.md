@@ -252,3 +252,50 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
   依赖版本、扁平无渐变、动态取色，全部未动。
 
 新增 4 文件、修改 5 文件；无自造渐变、无新增依赖。
+
+
+---
+
+## 第 7 轮 · A16/A17 原生彩蛋图标整合 + 主驾舱形象重装修
+
+用户：「我 16、17 不是也有新彩蛋图标吗？也整合进去，并且主驾舱那个形象，建议重新装点」。
+上一轮只做了 A14/A15 的原生 adaptive icon 三层，A16/A17 仍是既有 pathData 自绘 SVG，
+本轮补齐四代并重新装修主视觉。
+
+### 真源取证（全局铁律：原生 XML；类原生同源可作旁证）
+
+| 代 | 资源 | 出处 |
+|---|---|---|
+| A14 / A15 | `android1{4,5}_patch_{adaptive_background,adaptive_foreground,monochrome}.xml` | `aosp-mirror/platform_frameworks_base@master` 原文 |
+| **A16 Baklava** | `android16_patch_{adaptive_background,adaptive_foreground,monochrome}.xml` | `aosp-mirror@android-16.0.0_r3` **官方 tag 原文**（73 + 4 + 26 条 path） |
+| **A17 Cinnamon Bun** | `android17_patch_{adaptive_background,adaptive_foreground,monochrome}.xml` | `LineageOS/android_frameworks_base@lineage-24.0` **类原生同源副本**（70 + 24 + 5 条 path） |
+
+交叉验证：A16 的 background / foreground 在官方 tag 与 LineageOS 之间**逐字节一致**，
+据此确认 LineageOS 的 A17 副本与 AOSP 同源。`aosp-mirror` 的 main / android16-release
+分支均无 A17 patch（该镜像停更在 A16），BFSU `--filter=tree:0` 通道返回 405，
+故按用户许可采用类原生旁证，并在数据文件头写明层级。
+
+### 处置
+
+- `patchDrawables.ts` 由 6 层扩为 **12 层**（A14/A15/A16/A17 × background / foreground /
+  monochrome），全部逐值解析，保留 clip-path、group、`fillType=evenOdd`、
+  `#AARRGGBB` alpha 拆分与 stroke 属性。
+- 新增 `A16PatchEmblem`；`A17PatchEmblem` 由「自造圆底 + 24 等分刻度 + 自造配色」
+  重写为 **A17 原生三层**（深空 `#0D242F` + 17 星花瓣 `#66245A/#B31F7F/#E08DE9`
+  +  `#34A853` Planet 17 螺旋）。
+- **主驾舱主视觉重新装点**：在主徽章外圈补 `core/res/res/drawable-nodpi/platlogo.xml`
+  的 `starfield` 组（17 颗菱形星，512→108 归一化）作舷窗刻度，
+  **替换掉自造的 24 等分 DIAL_TICKS**；`PatchSvg` 增 `layerStyle` 支持逐层呈现，
+  星环 72s 缓慢旋转，徽章本体保持真源静止构图。`layer='mono' / 'fg'` 可切原生单层。
+- 设置页「彩蛋溯源」一排补齐 **A14 / A15 / A16 / A17 四代真源徽章** +
+  A17 PlatLogo + 胶囊飞船；图鉴与游戏弹窗的 A16 图标同步换为真源。
+- **飞船（主驾舱形象）装点**：`SpacecraftIcon` 与 `drawSpaceshipFull` 统一同源形象，
+  按 `landroid/Assets.kt` 真源补双色推进焰、着陆支架关节、侧稳定翼、舱体中线与
+  尾部引擎环、面罩内框与高光、瞄准环十字刻度。**几何全部来自真源 pathData，
+  只增层次与分色，不改路径、不引入渐变。**
+
+### 保持
+
+10 条 `Assets.kt` 行星纹理、A17 PlatLogo 95 路径、DOMMatrix 归一化、
+形变加载器 / 触底拉伸 / 开关 / 拼盘的前 6 轮校准、模板排除、依赖版本、
+扁平无渐变、动态取色、存档与玩法，全部未动。

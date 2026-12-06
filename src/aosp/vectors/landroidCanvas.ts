@@ -301,20 +301,23 @@ export const AOSP_CANVAS_VECTORS: AospCanvasVectors = {
     ctx.save();
     ctx.scale(scale, scale);
 
-    // Subtle Android 14/15/16 autopilot nose telemetry reticule
+    // 主驾舱装点层：所有几何仍来自 landroid/Assets.kt 真源，只补层次与分色，
+    // 不改 pathData、不引入渐变。与 SpacecraftIcon（SVG）保持同源形象。
+
+    // 1 · 瞄准环 / 十字刻度（A14–17 autopilot nose telemetry）
     if (opts.showReticle) {
       ctx.strokeStyle = opts.reticleColor;
-      ctx.lineWidth = 0.85;
+      ctx.lineWidth = 0.8;
       ctx.beginPath();
       ctx.moveTo(15.5, 0);
       ctx.lineTo(22.0, 0);
-      ctx.stroke();
-      ctx.beginPath();
+      ctx.moveTo(18.8, -2.6);
+      ctx.lineTo(18.8, 2.6);
       ctx.arc(0, 0, 14.8, -0.42, 0.42);
       ctx.stroke();
     }
 
-    // Twin thrust plume & inner bright core
+    // 2 · 双色推进焰：外焰主题色 + 内焰白芯（真源 thrust 轮廓缩放）
     if (opts.thrustScale && opts.thrustScale > 0 && AOSP_CANVAS_VECTORS.spaceshipThrust) {
       ctx.save();
       ctx.scale(opts.thrustScale, 1);
@@ -326,37 +329,58 @@ export const AOSP_CANVAS_VECTORS: AospCanvasVectors = {
       ctx.restore();
     }
 
-    // Deployable landing struts (Assets.kt spaceshipLegs)
+    // 3 · 可展开着陆支架（Assets.kt spaceshipLegs）+ 关节节点
     if (opts.legsOut && AOSP_CANVAS_VECTORS.spaceshipLegs) {
       ctx.strokeStyle = opts.legColor;
       ctx.lineWidth = 1.25;
       ctx.stroke(AOSP_CANVAS_VECTORS.spaceshipLegs);
+      ctx.fillStyle = opts.legColor;
+      for (const [jx, jy] of [[-10.5, -6.5], [-10.5, 6.5]] as const) {
+        ctx.beginPath();
+        ctx.arc(jx, jy, 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // Side thruster pods / stabilizer ribs
+    // 4 · 侧稳定翼 /  Stabilizer ribs
     ctx.fillStyle = opts.legColor;
     ctx.fillRect(-5.8, -9.2, 4.4, 1.3);
     ctx.fillRect(-5.8, 7.9, 4.4, 1.3);
 
-    // Main Android 14–17 capsule fuselage
+    // 5 · 胶囊主舱体（Assets.kt spaceshipPath）
     if (AOSP_CANVAS_VECTORS.spaceship) {
       ctx.fillStyle = opts.hullColor;
       ctx.fill(AOSP_CANVAS_VECTORS.spaceship);
       ctx.strokeStyle = opts.edgeColor;
       ctx.lineWidth = 1.45;
       ctx.stroke(AOSP_CANVAS_VECTORS.spaceship);
+      // 舱体中线 + 尾部引擎环（装点）
+      ctx.lineWidth = 0.7;
+      ctx.globalAlpha *= 0.42;
+      ctx.beginPath();
+      ctx.moveTo(0.083, -8);
+      ctx.lineTo(0.083, 8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-6.4, 0, 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha /= 0.42;
     }
 
-    // Canopy visor + specular slash
+    // 6 · 驾驶舱面罩（Assets.kt 真源 visor）+ 内框 + 高光斜线
     if (AOSP_CANVAS_VECTORS.spaceshipVisor) {
       ctx.fillStyle = opts.visorColor;
       ctx.fill(AOSP_CANVAS_VECTORS.spaceshipVisor);
       ctx.strokeStyle = opts.edgeColor;
       ctx.lineWidth = 0.8;
+      ctx.stroke(AOSP_CANVAS_VECTORS.spaceshipVisor);
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.globalAlpha *= 0.8;
       ctx.beginPath();
       ctx.moveTo(3.4, -2.5);
       ctx.lineTo(6.6, -1.3);
       ctx.stroke();
+      ctx.globalAlpha /= 0.8;
     }
 
     ctx.restore();
