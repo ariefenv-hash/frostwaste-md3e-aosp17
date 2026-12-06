@@ -103,13 +103,13 @@ export const A17PatchEmblem: React.FC<{
   if (layer === 'mono') {
     return (
       <PatchSvg size={size} className={className} title="Android 17 Cinnamon Bun patch"
-        layers={['android17_patch_monochrome']} />
+        layers={['android17_patch_monochrome']} mask="circle" />
     );
   }
   if (layer === 'fg') {
     return (
       <PatchSvg size={size} className={className} title="Android 17 Cinnamon Bun patch"
-        layers={['android17_patch_adaptive_foreground']} />
+        layers={['android17_patch_adaptive_foreground']} mask="circle" />
     );
   }
   return (
@@ -117,6 +117,7 @@ export const A17PatchEmblem: React.FC<{
       size={size}
       className={className}
       title="Android 17 Cinnamon Bun patch"
+      mask="circle"
       layers={[
         'android17_patch_adaptive_background',
         'android17_patch_adaptive_foreground',

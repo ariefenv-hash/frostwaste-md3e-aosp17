@@ -101,6 +101,11 @@ export interface PatchSvgProps {
   title?: string;
   /** 逐层包裹 <g style>（只做旋转/透明度等呈现，不改 pathData） */
   layerStyle?: Array<React.CSSProperties | undefined>;
+  /**
+   * 'circle' = 套用 AdaptiveIconDrawable 的系统圆形遮罩（AOSP 规范：前景+背景
+   * 由 launcher 用圆形/squircle mask 裁剪），用于舷窗式主视觉；'none' 展示 XML 原貌。
+   */
+  mask?: 'circle' | 'none';
 }
 
 /** 把一层或多层 AOSP vector drawable 叠进同一个 108×108 视口。 */
@@ -111,9 +116,22 @@ export const PatchSvg: React.FC<PatchSvgProps> = ({
   tint,
   title,
   layerStyle,
+  mask = 'none',
 }) => {
   const raw = useId();
   const uid = `p${raw.replace(/[^a-zA-Z0-9]/g, '')}`;
+  const clipId = `${uid}-mask`;
+  const body = layers.map((layer, i) => {
+    const node = typeof layer === 'string' ? AOSP_PATCH_DRAWABLES[layer] : layer;
+    if (!node) return null;
+    const style = layerStyle?.[i];
+    const view = <NodeView node={node} uid={uid} idx={`L${i}`} tint={tint} />;
+    return style ? (
+      <g key={i} style={style}>{view}</g>
+    ) : (
+      <g key={i}>{view}</g>
+    );
+  });
   return (
     <svg
       width={size}
@@ -124,17 +142,12 @@ export const PatchSvg: React.FC<PatchSvgProps> = ({
       aria-hidden={title ? undefined : true}
     >
       {title ? <title>{title}</title> : null}
-      {layers.map((layer, i) => {
-        const node = typeof layer === 'string' ? AOSP_PATCH_DRAWABLES[layer] : layer;
-        if (!node) return null;
-        const style = layerStyle?.[i];
-        const view = <NodeView node={node} uid={uid} idx={`L${i}`} tint={tint} />;
-        return style ? (
-          <g key={i} style={style}>{view}</g>
-        ) : (
-          <g key={i}>{view}</g>
-        );
-      })}
+      {mask === 'circle' && (
+        <clipPath id={clipId}>
+          <circle cx="54" cy="54" r="54" />
+        </clipPath>
+      )}
+      {mask === 'circle' ? <g clipPath={`url(#${clipId})`}>{body}</g> : body}
     </svg>
   );
 };

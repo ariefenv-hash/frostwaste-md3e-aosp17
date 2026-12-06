@@ -299,3 +299,7 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 10 条 `Assets.kt` 行星纹理、A17 PlatLogo 95 路径、DOMMatrix 归一化、
 形变加载器 / 触底拉伸 / 开关 / 拼盘的前 6 轮校准、模板排除、依赖版本、
 扁平无渐变、动态取色、存档与玩法，全部未动。
+
+> 主视觉另套用 AOSP `AdaptiveIconDrawable` 的系统圆形遮罩（前景+背景由 launcher
+> 以圆形 mask 裁剪），使 108×108 原生 XML 呈现为舷窗圆形；一排四代小徽章保持
+> XML 原貌不遮罩，便于核对各代真实构图。遮罩只做裁剪，不改任何 pathData。
