@@ -1,4 +1,4 @@
-/* ui.js —— 响应式 UI 状态桥：支持多块可组合规则编排、拖拽装配、道具触发、长期发展与设定集模态调度 */
+/* ui.js —— 响应式 UI 状态桥：含执律烙印舰名、无尽门禁、B+ 航段目标、通信条、教学条与 Autopilot 控制 */
 (function () {
   const FW = (window.FW = window.FW || {});
   const { CFG, Data, Audio, Meta } = FW;
@@ -14,9 +14,20 @@
   let hudSnap = {
     time: 0,
     timeFmt: '00:00',
-    mode: 'endless',
+    mode: 'campaign',
     stageTitle: '',
     stageTargetTime: 0,
+    nodeIndex: 0,
+    nodeCount: 0,
+    nodeLabel: '',
+    nodeObjective: '',
+    nodeProg: 0,
+    shipName: '',
+    shipMotto: '',
+    infusedElem: null,
+    autopilot: { active: false, available: false, phase: 'IDLE', mode: 'combat' },
+    commBar: null,
+    tutorial: { active: false, step: 0, skipped: false },
     kills: 0,
     bossDown: 0,
     reactions: 0,
@@ -24,7 +35,7 @@
     best: 0,
     crystals: 0,
     emblems: 0,
-    biome: '猎户臂外缘',
+    biome: '外缘星门·青锚带',
     pos: '0, 0',
     hp: 100,
     hpMax: 100,
@@ -66,13 +77,48 @@
         toasts.splice(idx, 1);
         notify();
       }
-    }, 2600);
+    }, 2800);
   }
 
   function pushLog(text, cls) {
     logs.unshift({ id: toastSeq++, text: String(text), cls: cls || '' });
     if (logs.length > 10) logs.pop();
     notify();
+  }
+
+  function computeNodeProg(game, st) {
+    const n = game.curNode;
+    if (!n || !st) return 0;
+    if (n.type === 'tutorial') {
+      return Math.min(1, Math.max(0, ((game.tutorialStep || 1) - 1) / 5));
+    }
+    if (n.type === 'beacon_ch2') {
+      const b = (game.worldObjs || []).find(o => o.kind === 'beacon_ch2');
+      return b ? Math.min(1, (b.charge || 0) / 100) : 0;
+    }
+    if (n.type === 'pillars_ch3') {
+      return Math.min(1, ((game.ch3Progress || 0) + (game.ch3CoreUnlocked ? 1 : 0)) / 4);
+    }
+    if (n.type === 'trial_ch5') {
+      return Math.min(1, (game.nodeReactions || 0) / 6);
+    }
+    if (n.type === 'duallock_ch6') {
+      const locks = (game.worldObjs || []).filter(o => o.kind === 'duallock');
+      if (!locks.length) return 0;
+      return locks.filter(o => o.done).length / locks.length;
+    }
+    if (n.type === 'boss') {
+      const boss = (game.enemies || []).find(e => e.boss && !e.dead);
+      if (!boss) return 0;
+      return Math.max(0, Math.min(1, 1 - boss.hp / Math.max(1, boss.hpMax)));
+    }
+    if (n.type === 'epilogue_ch6') {
+      return Math.min(1, (game.nodeTime || 0) / 8);
+    }
+    if (n.targetKills) {
+      return Math.min(1, (game.nodeKills || 0) / n.targetKills);
+    }
+    return Math.min(1, (game.nodeTime || 0) / Math.max(1, n.duration || 20));
   }
 
   function hud(game, force) {
@@ -84,10 +130,14 @@
     const p = game.player;
     const pct = p.pct || {};
     const shieldMax = Math.round(CFG.PLAYER.shieldMax * (1 + (pct.shieldEff || 0) * 0.68));
-    const dashCdMax = CFG.PLAYER.dashCd * Math.max(0.35, 1 - (pct.dashCdr || 0));
+    const dashBonusMul = (game.stageMod && game.stageMod.dashCdr) ? (1 - game.stageMod.dashCdr) : 1;
+    const dashCdMax = CFG.PLAYER.dashCd * dashBonusMul * Math.max(0.35, 1 - (pct.dashCdr || 0));
     const bossInt = (game.stageMod && game.stageMod.bossInterval) || CFG.BOSS_INTERVAL;
     const next = Math.max(0, game.nextBossAt - game.time);
     const st = game.stageId ? CFG.stageDef(game.stageId) : null;
+    const curNode = game.curNode || null;
+    const apCombo = (game.frames || []).some(f => f.cache && f.cache.autopilotReady);
+    const apMeta = !!(Meta && Meta.state && Meta.state.autopilotUnlocked);
 
     hudSnap = {
       time: game.time,
@@ -95,6 +145,27 @@
       mode: game.mode || 'endless',
       stageTitle: st ? st.title : '',
       stageTargetTime: game.stageTargetTime || 0,
+      nodeIndex: game.nodeIndex || 0,
+      nodeCount: st && st.nodes ? st.nodes.length : 0,
+      nodeLabel: curNode ? curNode.label : '',
+      nodeObjective: curNode ? curNode.objective : '',
+      nodeProg: computeNodeProg(game, st),
+      shipName: (Meta && Meta.state && Meta.state.shipName) || '无名孤舟',
+      shipMotto: (Meta && Meta.state && Meta.state.shipMotto) || '',
+      infusedElem: p.infusedShots > 0 ? p.infusedElem : null,
+      infusedShots: p.infusedShots || 0,
+      autopilot: {
+        active: !!(game.autopilot && game.autopilot.active),
+        available: apCombo || apMeta || (curNode && curNode.type === 'epilogue_ch6'),
+        phase: (game.autopilot && game.autopilot.phase) || 'IDLE',
+        mode: (game.autopilot && game.autopilot.mode) || 'combat',
+      },
+      commBar: game.commBar ? { ...game.commBar } : null,
+      tutorial: {
+        active: !!(curNode && curNode.type === 'tutorial' && !game.tutorialSkipped),
+        step: game.tutorialStep || 0,
+        skipped: !!game.tutorialSkipped,
+      },
       kills: game.kills,
       bossDown: game.bossDown,
       reactions: game.reactions || 0,
@@ -144,6 +215,7 @@
           pulse: f.lock ? f.lock.pulse : 0,
           prog,
           elements: ready ? c.elements : [],
+          autopilotReady: !!(c && c.autopilotReady),
           used: c ? c.used : 0,
           cap: c ? c.cap : f.slotCap,
         };
@@ -188,6 +260,12 @@
       hasSave: g.hasSave ? g.hasSave() : false,
       newBest: !!g.newBest,
       muted: !!(Audio && Audio.muted),
+      endlessUnlocked: Meta && Meta.isEndlessUnlocked ? Meta.isEndlessUnlocked() : false,
+      clearedVol1: Meta && Meta.clearedVol1Count ? Meta.clearedVol1Count() : 0,
+      shipName: (Meta && Meta.state && Meta.state.shipName) || '',
+      shipMotto: (Meta && Meta.state && Meta.state.shipMotto) || '一苇渡星海',
+      dialogue: g.dialogue || null,
+      nodeTransition: g.nodeTransition || null,
       hud: hudSnap,
       logs: logs.slice(),
       toasts: toasts.slice(),
@@ -208,6 +286,18 @@
     },
     get selected() { return sel; },
     get tab() { return tab; },
+    setShipIdentity(name, motto) {
+      if (!Meta || !Meta.setShipIdentity) return { ok: false };
+      const res = Meta.setShipIdentity(name, motto);
+      if (res.ok) {
+        toast(`「${res.shipName}」执律烙印已镌刻 · “Hic incipit iter sine portu. —— 无港之航，自此而始。”`, 'ok');
+        if (FW.Game) hud(FW.Game, true);
+        notify();
+      } else {
+        toast(res.reason || '请输入舰名');
+      }
+      return res;
+    },
     setTab(t) {
       tab = t;
       if (Audio) Audio.play('ui');
@@ -302,6 +392,34 @@
       const game = FW.Game;
       if (!game) return;
       game.useItem(idx);
+      notify();
+    },
+    nextNode() {
+      const game = FW.Game;
+      if (!game || !game.nextNode) return;
+      if (Audio) Audio.play('ui');
+      game.nextNode();
+      notify();
+    },
+    skipTutorial() {
+      const game = FW.Game;
+      if (!game || !game.skipTutorial) return;
+      if (Audio) Audio.play('ui');
+      game.skipTutorial();
+      notify();
+    },
+    dismissDialogue(choiceIdx) {
+      const game = FW.Game;
+      if (!game || !game.dismissDialogue) return;
+      if (Audio) Audio.play('ui');
+      game.dismissDialogue(choiceIdx);
+      notify();
+    },
+    toggleAutopilot() {
+      const game = FW.Game;
+      if (!game || !game.toggleAutopilot) return;
+      if (Audio) Audio.play('ui');
+      game.toggleAutopilot();
       notify();
     },
     quickSettle() {

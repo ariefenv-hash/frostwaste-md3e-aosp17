@@ -15,6 +15,8 @@ jobs:
           node-version: '22'
       - name: Install (keep pinned versions, bypass peer check only)
         run: npm install --legacy-peer-deps
+      - name: Static integrity & JS syntax check
+        run: npm run check
       - name: Build
         run: npx vite build --base ./
       - name: Publish dist to gh-pages

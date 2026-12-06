@@ -181,7 +181,7 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 
 | 文件 | 新增 | 内容 |
 |---|---|---|
-| `src/core/config.js` | +58 行 | 3 个事件触发器（星芒暴击 / 星域巡航 / 道具共振）、3 个逻辑分支（强敌贯破 / 高速连射 / 双律并行真门）、6 枚成语算子（连珠妙语 / 剑走偏锋 / 沧溟镜像仪 / 众星捧月 / 浴火重生 / 紫电锁天枢）、4 首五言律令（星落万象明 / 冰心裁月魄 / 周天齐射 / 紫电锁天枢）、4 件道具（五行触媒芯 / 太曜棱镜阵 / 沧溟镜像仪 / 牵引核心） |
+| `src/core/config.js` | +58 行 | 3 个事件触发器（星芒暴击 `crit` / 星域巡航 `move` / 道具共振 `item`）；3 个逻辑分支（若遇强敌则贯破 `if_boss` / 若高速巡航则连射 `if_moving` / 双律并行真门 `if_chain_alt`）；6 枚成语算子（连珠妙语 `idiom_bounce` / 雷厉风行 `idiom_thunder` / 镜花水月 `idiom_mirror` / 浴火重生 `idiom_phoenix` / 众星捧月 `idiom_orbit` / 剑走偏锋 `idiom_edge`）；4 首五言律令（星落万象明 `verse_nova_star`〔motto: 星落万象明，齐矢指苍溟〕 / 冰心裁月魄 `verse_frost_blade`〔motto: 冰心裁月魄，半刃寒九幽〕 / 紫电锁天枢 `verse_volt_cage`〔motto: 紫电锁天枢，千钧镇荒墟〕 / 赤焰踏风行 `verse_ember_halo`〔motto: 赤焰踏风行，逆轨不须停〕）；3 件主动道具（五行触媒芯 `reaction_core` / 太曜棱镜阵 `astral_prism` / 沧溟镜像仪 `tide_mirror`）+ 5 类商店/掉落 case（`forge_upgrade` / `slotCap_pack` / `pack_synergy` / `idiom_card` / `verse_card`）。另注：3 枚主线交互成语算子（`idiom_feint` / `idiom_channel` / `idiom_improv`）单列于第 9 轮第一星卷扩充 |
 | `src/core/game.js` | +227 行 | 8 种商店/掉落 case（`tide_mirror` / `astral_prism` / `reaction_core` / `forge_upgrade` / `slotCap_pack` / `pack_synergy` / `idiom_card` / `verse_card`）、存档扩展（`shop` 全字段序列化、`statLv` / `chargeBonus` / `pickupBonus` 回读合并） |
 | `src/core/effects.js` | +110 行 | 4 首律令与 3 个逻辑分支的实际释放逻辑、`chargeBonus` 充能倍率接入 |
 | `src/core/entities.js` | +16 行 | `astral` 元素暴击、`move` 距离累计事件、`volt` 眩晕、拾取范围加成 |
@@ -411,3 +411,14 @@ A17 patch + 34px PlatLogo）。现改为：
 
 > 整合期间远端另有一笔并行提交 `87a1fe76`（`docs: 星墟设定汇总（交接版）`），
 > 已原样保留进整合包，未覆盖、未删除。
+
+
+---
+
+## 第 10 轮摘要（第一星卷剧情扩充整合与审计整改）
+
+- 来源包 `frostwaste-md3e-aosp17.zip.txt` 共 **76 条目** / 389,687 B；历史初版 67 条目、上一审计包 77 条目，三者勿混。
+- 业务功能取新包：`src/` 全量更新为第一星卷版（6 章 25 航段、17 枚成语、20 首多格律律令、10 组五行反应、执律烙印与编年档案），既有第 9 轮功能、AOSP 17 真源资产与依赖版本全部保留。
+- 工程 / 文档 / 部署取线上：`docs/` 两份交接文档、1–9 轮记录、已验证的 Pages 部署链原样保留，**未整包覆盖**。
+- 审计整改：模板再清、第 5 轮清单逐名对齐、轮次编号说明、全量闸口径统一；新增 `scripts/verify-integrity.mjs`（`npm run check`，**零新增依赖**）并接入 CI。
+- 本轮已推送 `main`，`gh-pages` 由工作流自动重建。完整逐项对照见 `PORTING-NOTES.md` 第 10 轮。

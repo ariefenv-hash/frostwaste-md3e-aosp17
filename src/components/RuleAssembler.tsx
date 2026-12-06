@@ -389,6 +389,11 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
+                      {c?.autopilotReady && (
+                        <span className="font-mono-code text-[10px] font-semibold whitespace-nowrap" style={{ color: 'var(--md-sys-color-tertiary)' }}>
+                          AUTO巡航共振
+                        </span>
+                      )}
                       <span className="font-mono-code text-[11px] tabular-nums" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
                         {c?.primaryElement ? `「${c.primaryElement.name}」 · ` : ''}
                         ×{(c?.amp || 1).toFixed(2)}

@@ -1,15 +1,23 @@
-/* game.js —— 主状态机：单一 time 轴派生、无尽/闯关双模式、多块语法商店与槽位扩容、主动道具、悬赏、直接结算。 */
+/* game.js —— 主状态机：单一 time 轴派生、Volume I B+ 分节点航程制、无尽门禁、自适应/双锁/圣柱机制与 A16 Autopilot。 */
 (function () {
   const FW = (window.FW = window.FW || {});
   const { CFG, RNG, Audio, Data, World, Ent, Effects, UI, Meta } = FW;
 
   const G = {
     time: 0, started: false, over: false, victory: false, paused: true, modal: 'start',
-    mode: 'endless', stageId: null, stageTargetTime: 0, stageMod: null, stageBossSpawned: false,
+    mode: 'campaign', stageId: null, stageTargetTime: 0, stageMod: null, stageBossSpawned: false,
+    nodeIndex: 0, curNode: null, nodeTime: 0, nodeKills: 0, nodeReactions: 0, editCount: 0,
+    nodeTransition: null,
+    tutorialStep: 0, tutorialSkipped: false,
+    ch3Order: ['frost', 'volt', 'tide'], ch3Progress: 0, ch3CoreUnlocked: false,
+    ch4ThermalAcc: 0, ch5TrialActive: false,
+    autopilot: { active: false, manualDisabled: false, mode: 'combat', phase: 'IDLE' },
+    commBar: null, dialogue: null,
     best: 0, newBest: false, earnedEmblems: 0,
     rng: RNG.make(1),
     player: FW.Ent.makePlayer(), inv: null, frames: [], maxFrames: CFG.MAX_FRAMES,
     enemies: [], bullets: [], ebullets: [], drops: [], mines: [], zones: [],
+    worldObjs: [], hazards: [], orbitalSats: [],
     particles: [], floats: [], rings: [], chains: [],
     crystals: 0, kills: 0, bossDown: 0, bossK: 0, bossAlive: 0, reactions: 0,
     nextBossAt: CFG.BOSS_INTERVAL, bossQueue: [], rewardKills: 0, rewardPending: [],
@@ -41,9 +49,14 @@
     if (!G.started || G.over) return;
     const p = G.player;
     const snap = {
-      v: 2, time: G.time, rngState: G.rng.state,
+      v: 3, time: G.time, rngState: G.rng.state,
       mode: G.mode, stageId: G.stageId, stageTargetTime: G.stageTargetTime,
       stageBossSpawned: G.stageBossSpawned,
+      nodeIndex: G.nodeIndex || 0, nodeTime: G.nodeTime || 0,
+      nodeKills: G.nodeKills || 0, nodeReactions: G.nodeReactions || 0,
+      editCount: G.editCount || 0,
+      tutorialStep: G.tutorialStep || 0, tutorialSkipped: !!G.tutorialSkipped,
+      autopilot: G.autopilot ? { ...G.autopilot } : { active: false, manualDisabled: false, mode: 'combat', phase: 'IDLE' },
       maxFrames: G.maxFrames || CFG.MAX_FRAMES,
       kills: G.kills, bossDown: G.bossDown, bossK: G.bossK, reactions: G.reactions,
       nextBossAt: G.nextBossAt, bossQueue: G.bossQueue.slice(), rewardKills: G.rewardKills,
@@ -82,6 +95,8 @@
       frostVoltBoost: stageId === 'stage_3',
       enemySpdMul: stageId === 'stage_3' ? 1.10 : 1,
       enemyHpMul: stageId === 'stage_4' ? 1.18 : 1,
+      dashCdr: stageId === 'stage_4' ? 0.20 : 0,
+      adaptiveMembrane: stageId === 'stage_6',
       bossInterval: stageId === 'stage_5' ? 55 : Math.max(45, Math.round(st.duration * 0.72)),
     };
   }
@@ -89,7 +104,7 @@
   G.resumeSave = function () {
     let s;
     try { s = JSON.parse(localStorage.getItem(CFG.SAVE_KEY) || 'null'); } catch (e) { s = null; }
-    if (!s || (s.v !== 1 && s.v !== 2)) { G.newGame(); return; }
+    if (!s || (s.v !== 1 && s.v !== 2 && s.v !== 3)) { G.newGame({ mode: 'campaign', stageId: 'stage_1' }); return; }
     resetLists();
     G.rng = RNG.make(1); G.rng.state = s.rngState || 1;
     G.time = s.time || 0;
@@ -98,6 +113,14 @@
     G.stageTargetTime = s.stageTargetTime || 0;
     G.stageBossSpawned = !!s.stageBossSpawned;
     G.stageMod = computeStageMod(G.mode, G.stageId);
+    G.nodeIndex = s.nodeIndex || 0;
+    G.nodeTime = s.nodeTime || 0;
+    G.nodeKills = s.nodeKills || 0;
+    G.nodeReactions = s.nodeReactions || 0;
+    G.editCount = s.editCount || 0;
+    G.tutorialStep = s.tutorialStep || 0;
+    G.tutorialSkipped = !!s.tutorialSkipped;
+    G.autopilot = s.autopilot ? { ...s.autopilot } : { active: false, manualDisabled: false, mode: 'combat', phase: 'IDLE' };
     G.kills = s.kills || 0; G.bossDown = s.bossDown || 0; G.bossK = s.bossK || 0;
     G.reactions = s.reactions || 0;
     G.nextBossAt = s.nextBossAt || CFG.BOSS_INTERVAL;
@@ -126,13 +149,18 @@
     G.lastConversion = ''; G.over = false; G.victory = false; G.newBest = false; G.earnedEmblems = 0;
     G.started = true; G.modal = null; G.paused = false;
     G.cam.x = G.player.x; G.cam.y = G.player.y;
+    if (G.mode === 'campaign' && G.stageId) {
+      G.startNode(G.nodeIndex || 0, true);
+    } else {
+      G.curNode = null;
+    }
     UI.reset(); UI.renderOverlay(G); UI.hud(G, true);
     UI.pushLog('续玩成功 · 时间 ' + UI.fmt(G.time) + '，航段状态原样恢复', 'ok');
     Audio.unlock();
   };
 
   function resetLists() {
-    for (const k of ['enemies','bullets','ebullets','drops','mines','zones','particles','floats','rings','chains'])
+    for (const k of ['enemies','bullets','ebullets','drops','mines','zones','worldObjs','hazards','orbitalSats','particles','floats','rings','chains'])
       G[k] = [];
     G.shake = 0; G.flash = 0; G.saveAcc = 0;
   }
@@ -146,11 +174,410 @@
     }
   }
 
+  /* ---------------- B+ 节点启动与切换 ---------------- */
+  G.startNode = function (idx, isResume) {
+    const st = G.stageId ? CFG.stageDef(G.stageId) : null;
+    if (!st || !Array.isArray(st.nodes) || !st.nodes.length) {
+      G.curNode = null;
+      return;
+    }
+    const safeIdx = Math.max(0, Math.min(st.nodes.length - 1, idx | 0));
+    G.nodeIndex = safeIdx;
+    const node = st.nodes[safeIdx];
+    G.curNode = node;
+    if (!isResume) {
+      G.nodeTime = 0;
+      G.nodeKills = 0;
+      G.nodeReactions = 0;
+    }
+    G.worldObjs = [];
+    G.hazards = [];
+    G.enemies = [];
+    G.ebullets = [];
+    G.bossAlive = 0;
+    G.ch3Progress = 0;
+    G.ch3CoreUnlocked = false;
+    G.ch4ThermalAcc = 1.8;
+    G.ch5TrialActive = false;
+
+    const p = G.player;
+    if (!isResume && safeIdx > 0) {
+      p.hp = Math.min(p.hpMax, p.hp + 12);
+      Ent.grantShield(G, 15);
+    }
+
+    if (node.comm) {
+      G.commBar = { text: node.comm, tone: 'info', timer: 8.5 };
+    }
+
+    const bx = p.x, by = p.y;
+    switch (node.type) {
+      case 'tutorial': {
+        if (!isResume) {
+          G.tutorialStep = 1;
+          G.tutorialSkipped = false;
+        }
+        break;
+      }
+      case 'beacon_ch2': {
+        G.worldObjs.push({
+          kind: 'beacon_ch2',
+          x: bx + 200,
+          y: by - 45,
+          r: 26,
+          label: 'Sputnik-15 中继台',
+          elem: 'volt',
+          color: '#7FE3F5',
+          charge: 0,
+          done: false,
+        });
+        break;
+      }
+      case 'pillars_ch3': {
+        G.worldObjs.push(
+          { kind: 'pillar', x: bx - 240, y: by - 110, r: 28, elem: 'frost', label: '寒霜圣柱', calibrated: false, towerCd: 0 },
+          { kind: 'crystal_cluster', x: bx - 325, y: by - 150, r: 16, elem: 'frost', cd: 0 },
+          { kind: 'pillar', x: bx + 240, y: by - 110, r: 28, elem: 'volt', label: '紫电圣柱', calibrated: false, towerCd: 0 },
+          { kind: 'crystal_cluster', x: bx + 325, y: by - 150, r: 16, elem: 'volt', cd: 0 },
+          { kind: 'pillar', x: bx, y: by + 220, r: 28, elem: 'tide', label: '沧汐圣柱', calibrated: false, towerCd: 0 },
+          { kind: 'crystal_cluster', x: bx, y: by + 295, r: 16, elem: 'tide', cd: 0 },
+          { kind: 'core_pillar', x: bx, y: by - 15, r: 30, label: '冻湖晶核柱', elem: 'frost', color: '#9CE8FF', hp: 100, hpMax: 100, unlocked: false, done: false }
+        );
+        break;
+      }
+      case 'towers_ch3': {
+        G.worldObjs.push(
+          { kind: 'pillar', x: bx - 240, y: by - 110, r: 28, elem: 'frost', label: '寒霜律柱', calibrated: true, towerCd: 0 },
+          { kind: 'pillar', x: bx + 240, y: by - 110, r: 28, elem: 'volt', label: '紫电律柱', calibrated: true, towerCd: 0 },
+          { kind: 'pillar', x: bx, y: by + 220, r: 28, elem: 'tide', label: '沧汐律柱', calibrated: true, towerCd: 0 }
+        );
+        break;
+      }
+      case 'blackbox_ch4': {
+        G.worldObjs.push({
+          kind: 'wreck_ch4',
+          x: bx + 190,
+          y: by - 30,
+          r: 32,
+          label: '「烛龙七号」残骸',
+          elem: 'ember',
+          color: '#FF9A62',
+          hp: 150,
+          hpMax: 150,
+          done: false,
+          dialogueShown: false,
+        });
+        break;
+      }
+      case 'trial_ch5': {
+        G.ch5TrialActive = true;
+        G.worldObjs.push({
+          kind: 'trial_shrine_ch5',
+          x: bx + 185,
+          y: by - 25,
+          r: 28,
+          label: '遗诏殿试炼石碑',
+          elem: 'astral',
+          color: '#FFD678',
+          done: false,
+          dialogueShown: false,
+        });
+        break;
+      }
+      case 'duallock_ch6': {
+        const primary = (G.frames[0] && G.frames[0].cache && G.frames[0].cache.primaryElement && G.frames[0].cache.primaryElement.id) || 'frost';
+        const pool = ['frost', 'ember', 'volt', 'tide', 'astral'].filter(x => x !== primary);
+        const reqA = pool[0] || 'ember';
+        const reqB = pool[1] || 'tide';
+        const nameA = (CFG.element(reqA) && CFG.element(reqA).label) || reqA;
+        const nameB = (CFG.element(reqB) && CFG.element(reqB).label) || reqB;
+        const priName = (CFG.element(primary) && CFG.element(primary).label) || primary;
+        G.worldObjs.push(
+          { kind: 'duallock', x: bx - 170, y: by - 35, r: 28, label: `左锁柱·需${nameA}`, reqElem: reqA, elem: reqA, hp: 95, hpMax: 95, done: false },
+          { kind: 'duallock', x: bx + 170, y: by - 35, r: 28, label: `右锁柱·需${nameB}`, reqElem: reqB, elem: reqB, hp: 95, hpMax: 95, done: false }
+        );
+        G.commBar = {
+          text: `双锁柱已反锁你常用的「${priName}」，按 E 切入「${nameA} / ${nameB}」或混装太曜即可击破！`,
+          tone: 'warn',
+          timer: 10,
+        };
+        break;
+      }
+      case 'boss': {
+        Ent.spawnBoss(G, st.order, {
+          name: node.bossName || st.bossTitle,
+          hp: Math.round((node.bossHp || 500) * ((G.stageMod && G.stageMod.bossHpMul) || 1)),
+          adaptEnabled: G.stageId === 'stage_6',
+        });
+        break;
+      }
+      case 'epilogue_ch6': {
+        G.worldObjs.push({
+          kind: 'landing_reef',
+          x: bx + 240,
+          y: by - 40,
+          r: 42,
+          label: '零号出港礁',
+          elem: 'astral',
+          color: '#FFD678',
+          done: false,
+        });
+        G.autopilot = { active: true, manualDisabled: false, mode: 'epilogue', phase: 'APPROACH' };
+        G.commBar = { text: '---- AUTOPILOT ENGAGED ---- 正在制动降落零号出港礁黄旗锚地……', tone: 'ok', timer: 12 };
+        UI.toast('---- AUTOPILOT ENGAGED ----', 'ok');
+        break;
+      }
+      default: break;
+    }
+
+    UI.pushLog(`进入航段 ${node.label}：${node.objective}`, 'ok');
+    UI.hud(G, true);
+  };
+
+  G.completeNode = function () {
+    if (G.over || !G.started || G.mode !== 'campaign') return;
+    const st = G.stageId ? CFG.stageDef(G.stageId) : null;
+    if (!st || !Array.isArray(st.nodes)) {
+      G.gameOver(true);
+      return;
+    }
+    if (G.nodeIndex + 1 < st.nodes.length) {
+      const prevLabel = G.curNode ? G.curNode.label : '';
+      const nextIdx = G.nodeIndex + 1;
+      const nextNode = st.nodes[nextIdx];
+      G.crystals += 12;
+      G.player.hp = Math.min(G.player.hpMax, G.player.hp + 15);
+      Ent.grantShield(G, 15);
+      buildShop();
+      G.nodeIndex = nextIdx;
+      G.nodeTransition = {
+        chapterTitle: st.title,
+        prevLabel,
+        nextLabel: nextNode.label,
+        nextObjective: nextNode.objective,
+        bonusCrystals: 12,
+        healAmt: 15,
+        progress: `${nextIdx}/${st.nodes.length}`,
+      };
+      Audio.play('reward');
+      G.openModal('node_clear');
+      G.save();
+    } else {
+      G.gameOver(true);
+    }
+  };
+
+  G.nextNode = function () {
+    if (!G.started || G.over) return;
+    G.nodeTransition = null;
+    G.modal = null;
+    G.paused = false;
+    G.startNode(G.nodeIndex, false);
+    UI.renderOverlay(G);
+    UI.hud(G, true);
+    G.save();
+  };
+
+  G.skipTutorial = function () {
+    if (!G.started || G.over) return;
+    G.tutorialSkipped = true;
+    G.tutorialStep = 6;
+    if (G.curNode && G.curNode.type === 'tutorial') {
+      UI.toast('已跳过新手教学，继续启航下一航段', 'ok');
+      G.completeNode();
+    } else {
+      UI.hud(G, true);
+    }
+  };
+
+  G.onTutorialEvent = function (evName) {
+    if (!G.started || G.over || G.tutorialSkipped || !G.curNode || G.curNode.type !== 'tutorial') return;
+    const order = ['move_dash', 'frame0_fire', 'assemble', 'superconduct', 'use_item'];
+    const curTarget = order[G.tutorialStep - 1];
+    if (!curTarget) return;
+    if (evName === curTarget) {
+      G.tutorialStep++;
+      Audio.play('pickup');
+      if (G.tutorialStep > order.length) {
+        UI.toast('五步航行教学圆满完成！', 'ok');
+        G.completeNode();
+      } else {
+        UI.hud(G, true);
+      }
+    }
+  };
+
+  G.onReactionEvent = function (rx, enemy) {
+    if (!G.started || G.over) return;
+    if (rx && (rx.id === 'superconduct' || rx.id === 'frosttide' || rx.id === 'thermalshock')) {
+      G.onTutorialEvent('superconduct');
+    }
+    if (G.curNode && G.curNode.type === 'pillars_ch3' && G.ch3CoreUnlocked) {
+      const core = G.worldObjs.find(o => o.kind === 'core_pillar' && !o.done);
+      if (core && enemy && (enemy.x - core.x) ** 2 + (enemy.y - core.y) ** 2 < 240 * 240) {
+        Ent.hitWorldObj(G, core, (rx.pair && rx.pair[0]) || 'volt', 60);
+      }
+    }
+    if (G.curNode && G.curNode.type === 'trial_ch5') {
+      if ((G.nodeReactions || 0) >= 6) {
+        const shrine = G.worldObjs.find(o => o.kind === 'trial_shrine_ch5');
+        if (shrine && !shrine.done) {
+          shrine.done = true;
+          UI.toast('「出港星钥」锻成！典律试炼圆满通过！', 'ok');
+          G.completeNode();
+        }
+      } else {
+        G.commBar = { text: `遗诏殿五行试炼：已激发 ${G.nodeReactions} / 6 次跨元素反应`, tone: 'info', timer: 5 };
+      }
+    }
+  };
+
+  G.onWorldObjEvent = function (type, obj, extra) {
+    if (!G.started || G.over) return;
+    if (type === 'beacon_ch2') {
+      UI.toast('Sputnik-15 中继台唤醒！补齐五言「断句照幽明」', 'ok');
+      G.completeNode();
+    } else if (type === 'pillar_hit') {
+      const want = G.ch3Order[G.ch3Progress];
+      if (!extra) {
+        Ent.floatText(G, obj.x, obj.y - 32, '靠近晶簇或使用对应元素击打', '#8FD3E8');
+        return;
+      }
+      if (obj.elem === want && (extra === want || (G.player.infusedElem === want))) {
+        obj.calibrated = true;
+        G.ch3Progress++;
+        Audio.play('reward');
+        UI.toast(`校准圣柱 (${G.ch3Progress}/3)：${obj.label} ✓`, 'ok');
+        if (G.ch3Progress >= 3) {
+          G.ch3CoreUnlocked = true;
+          const core = G.worldObjs.find(o => o.kind === 'core_pillar');
+          if (core) core.unlocked = true;
+          G.commBar = { text: '三柱已按「霜→雷→汐」校准！请以「超导碎甲」或元素击破中央冻湖晶核柱！', tone: 'ok', timer: 10 };
+          UI.toast('三柱齐鸣！立即击破中央晶核柱！', 'ok');
+        }
+      } else if (obj.elem !== want && !obj.calibrated) {
+        // Zero-penalty reset
+        G.ch3Progress = 0;
+        for (const pObj of G.worldObjs) {
+          if (pObj.kind === 'pillar') pObj.calibrated = false;
+        }
+        const wantName = (CFG.element(want) && CFG.element(want).label) || want;
+        UI.toast(`顺序偏移（需先点亮「${wantName}」），圣柱零惩罚重置为「霜→雷→汐」`);
+      }
+    } else if (type === 'core_pillar_broken') {
+      UI.toast('冻湖晶核冰壳碎裂！圣柱群并入我方护航阵列！', 'ok');
+      G.completeNode();
+    } else if (type === 'wreck_ch4_approach') {
+      G.dialogue = {
+        speaker: '「烛龙七号」黑匣残响',
+        title: '第 17 次轨道大迁徙 · 殿后遗录',
+        lines: [
+          '“主机群已完成折跃，前方星门之外就是第十七号悬臂新家园。”',
+          '“为阻断自律巨像追索，本舰焚竭炉芯将外闸焊死。若后来者欲取遗录，请以「余烬」或「太曜」融开这层百年冰封残骸。”',
+        ],
+        choices: [{ label: '敬礼并继续融封（余烬 / 太曜倍效破甲）' }],
+      };
+      G.openModal('dialogue');
+    } else if (type === 'wreck_melted') {
+      UI.toast('黑匣寒封融解！“Cineres facti sunt pharus.”', 'ok');
+      G.completeNode();
+    } else if (type === 'trial_shrine_ch5_approach') {
+      G.dialogue = {
+        speaker: '遗诏殿典律官',
+        title: '重铸「出港星钥」之试炼',
+        lines: [
+          '“执律者既携三框底盘步入大殿，必已深谙五行相生相克之理。”',
+          '“请于殿前临阵激发 6 次跨元素反应（超导/爆裂/感电/耀斑/冻潮等），殿碑自会为卿锻成「出港星钥」。”',
+        ],
+        choices: [{ label: '应试开启五行共鸣试炼（当前 ' + (G.nodeReactions || 0) + '/6 次）' }],
+      };
+      G.openModal('dialogue');
+    } else if (type === 'duallock_broken') {
+      const remain = G.worldObjs.filter(o => o.kind === 'duallock' && !o.done).length;
+      if (remain === 0) {
+        UI.toast('动态双锁柱全数瓦解！外缘星门闸道已清！', 'ok');
+        G.completeNode();
+      } else {
+        UI.toast('左侧锁柱已破，再击破余下锁柱！', 'ok');
+      }
+    } else if (type === 'landing_reached') {
+      UI.toast('抵达零号出港礁！黄旗升起——Portae patent.', 'ok');
+      G.gameOver(true);
+    }
+  };
+
+  G.dismissDialogue = function () {
+    G.dialogue = null;
+    if (G.modal === 'dialogue') G.closeModal();
+  };
+
+  G.onBossDefeated = function () {
+    if (G.mode === 'campaign' && G.curNode && G.curNode.type === 'boss') {
+      G.completeNode();
+    }
+  };
+
+  /* ---------------- Android 16 Autopilot 接管逻辑 ---------------- */
+  G.checkAutopilotFromFrames = function () {
+    const ready = G.frames.some(f => f.cache && f.cache.autopilotReady);
+    if (ready && !G.autopilot.active && !G.autopilot.manualDisabled) {
+      G.autopilot = { active: true, manualDisabled: false, mode: 'combat', phase: 'CRUISE' };
+      G.commBar = { text: '---- AUTOPILOT ENGAGED ----（触碰方向键或摇杆即刻交还手操）', tone: 'ok', timer: 5 };
+      UI.toast('星轨诗律共振 · AUTOPILOT ENGAGED', 'ok');
+    }
+  };
+
+  G.toggleAutopilot = function () {
+    if (!G.started || G.over) return false;
+    if (G.curNode && G.curNode.type === 'epilogue_ch6') {
+      G.autopilot.active = !G.autopilot.active;
+      G.autopilot.manualDisabled = !G.autopilot.active;
+      UI.hud(G, true);
+      return true;
+    }
+    const comboReady = G.frames.some(f => f.cache && f.cache.autopilotReady);
+    const metaUnlocked = !!(Meta && Meta.state && Meta.state.autopilotUnlocked);
+    if (!G.autopilot.active && !comboReady && !metaUnlocked) {
+      UI.toast('需装配「星域巡航 + 开普勒/巡航诗律」或通关第一星卷后可随时开启代舵');
+      return false;
+    }
+    if (G.autopilot.active) {
+      G.autopilot.active = false;
+      G.autopilot.manualDisabled = true;
+      G.autopilot.phase = 'IDLE';
+      UI.toast('已切回全手操模式', 'ok');
+    } else {
+      G.autopilot = { active: true, manualDisabled: false, mode: 'combat', phase: 'CRUISE' };
+      G.commBar = { text: '---- AUTOPILOT ENGAGED ----（碰键即手动接管）', tone: 'ok', timer: 4 };
+      UI.toast('---- AUTOPILOT ENGAGED ----', 'ok');
+    }
+    UI.hud(G, true);
+    return true;
+  };
+
+  G.cancelAutopilotFromInput = function () {
+    if (G.autopilot && G.autopilot.active) {
+      G.autopilot.active = false;
+      G.autopilot.manualDisabled = true;
+      G.autopilot.phase = 'IDLE';
+      G.commBar = { text: '检测到手操指令 —— AUTOPILOT 已立即交还舵权', tone: 'info', timer: 3.2 };
+      UI.hud(G, true);
+    }
+  };
+
   G.newGame = function (opt) {
     opt = opt || {};
+    const wantMode = opt.mode === 'campaign' ? 'campaign' : 'endless';
+    if (wantMode === 'endless' && !opt.force && Meta && Meta.isEndlessUnlocked && !Meta.isEndlessUnlocked()) {
+      const cleared = Meta.clearedVol1Count ? Meta.clearedVol1Count() : 0;
+      UI.toast(`【封环界壁未破 · 无尽漂流暂锁】（进度 ${cleared}/6 章）`);
+      G.openModal('campaign');
+      return false;
+    }
+
     resetLists();
     G.rng = RNG.make((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0);
-    G.mode = opt.mode === 'campaign' ? 'campaign' : 'endless';
+    G.mode = wantMode;
     G.stageId = G.mode === 'campaign' ? (opt.stageId || CFG.STAGES[0].id) : null;
     const st = G.stageId ? CFG.stageDef(G.stageId) : null;
     G.stageTargetTime = st ? st.duration : 0;
@@ -158,6 +585,10 @@
     G.stageMod = computeStageMod(G.mode, G.stageId);
 
     G.time = 0; G.kills = 0; G.bossDown = 0; G.bossK = 0; G.bossAlive = 0; G.reactions = 0;
+    G.nodeIndex = 0; G.curNode = null; G.nodeTime = 0; G.nodeKills = 0; G.nodeReactions = 0; G.editCount = 0;
+    G.nodeTransition = null; G.dialogue = null; G.commBar = null;
+    G.tutorialStep = 0; G.tutorialSkipped = false;
+    G.autopilot = { active: false, manualDisabled: false, mode: 'combat', phase: 'IDLE' };
     G.nextBossAt = (G.stageMod && G.stageMod.bossInterval) ? G.stageMod.bossInterval : CFG.BOSS_INTERVAL;
     G.bossQueue = []; G.rewardKills = 0; G.rewardPending = [];
     G.crystals = CFG.BALANCE.startCrystals + (Meta ? Meta.crystalBonus() : 0);
@@ -165,9 +596,17 @@
     G.bountiesClaimed = {};
     G.lastConversion = ''; G.newBest = false; G.over = false; G.victory = false; G.earnedEmblems = 0;
 
-    G.maxFrames = CFG.MAX_FRAMES;
-    G.inv = Data.newInventory(G.rng, 0);
-    G.frames = Data.newFrames(G.inv);
+    if (G.mode === 'campaign' && st && st.prebuild) {
+      const loaded = Data.buildPreconfiguredLoadout(st.prebuild, st.order);
+      G.inv = loaded.inv;
+      G.frames = loaded.frames;
+      G.maxFrames = Math.max(CFG.MAX_FRAMES, G.frames.length);
+    } else {
+      G.maxFrames = CFG.MAX_FRAMES;
+      G.inv = Data.newInventory(G.rng, 0);
+      G.frames = Data.newFrames(G.inv);
+    }
+
     G.player = Ent.makePlayer();
     if (Meta) {
       G.player.hpMax += Meta.hullHpBonus();
@@ -178,10 +617,16 @@
     G.cam.x = 0; G.cam.y = 0;
     buildShop();
     G.started = true; G.modal = null; G.paused = false;
-    UI.reset(); UI.renderOverlay(G); UI.hud(G, true);
-    UI.pushLog(st ? `开启星章「${st.title}」 · 目标 ${UI.fmt(st.duration)} 并讨伐星核` : '驶入无限星域 · 按 E 自由组合多块语法', 'ok');
+    UI.reset();
+    if (G.mode === 'campaign' && st) {
+      G.startNode(0, false);
+    }
+    G.checkAutopilotFromFrames();
+    UI.renderOverlay(G); UI.hud(G, true);
+    UI.pushLog(st ? `开启星章「${st.title}」 · 预配 ${G.frames.length} 条航律底座` : '驶入无尽星海 · 按 E 自由组合多块语法', 'ok');
     Audio.unlock();
     G.save();
+    return true;
   };
 
   /* ---------------- 随身主动道具 ---------------- */
@@ -192,10 +637,11 @@
     const p = G.player, d = it.def;
     it.cd = d.cd;
     Audio.play('rule');
+    G.onTutorialEvent('use_item');
 
     switch (d.id) {
       case 'frost_box': {
-        Ent.ring(gameOrG(), p.x, p.y, { r0:12, r1:240, life:0.55, color:d.color, width:3 });
+        Ent.ring(G, p.x, p.y, { r0:12, r1:240, life:0.55, color:d.color, width:3 });
         for (const e of G.enemies) {
           if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 240 * 240) {
             e.slow = Math.max(e.slow || 0, 3.2);
@@ -295,7 +741,6 @@
     UI.hud(G, true);
     return true;
   };
-  function gameOrG() { return G; }
 
   /* ---------------- 本局悬赏检测 ---------------- */
   G.checkBountyReady = function (id) {
@@ -358,7 +803,6 @@
     const elemList = Object.keys(CFG.ELEMENTS);
     const maxF = G.maxFrames || CFG.MAX_FRAMES;
 
-    // 5 rich part cards: guarantee 1 Poetic Verse + 1 Idiom/Branch + 3 varied parts
     const versePart = Data.randomPart(G.rng, t, { kind: 'effect', isVerse: true });
     const idiomOrBranch = G.rng.next() < 0.72
       ? Data.randomPart(G.rng, t, { kind: 'mod', isIdiom: true })
@@ -372,14 +816,13 @@
       items.push({
         kind:'part', part:p, styleTag:'part',
         badge: Data.tierName(p),
-        kindLabel: (p.kind === 'effect' && CFG.effect(p.id)?.isVerse ? '五言诗律' : p.kind === 'mod' && CFG.mod(p.id)?.isIdiom ? '四字成语' : '部件') + ' · ' + Data.kindLabel(p.kind),
+        kindLabel: (p.kind === 'effect' && CFG.effect(p.id)?.isVerse ? '诗律' : p.kind === 'mod' && CFG.mod(p.id)?.isIdiom ? '四字成语' : '部件') + ' · ' + Data.kindLabel(p.kind),
         label: Data.tierName(p) + '·' + Data.label(p) + (el ? ' [' + el.name + ']' : ''),
         desc: Data.desc(p) + ' — ' + Data.attrNote(p),
         price: CFG.shopPrice('part', p.tier, t, r), color: el ? el.color : Data.tierColor(p),
       });
     }
 
-    // Percentage Enhancement Card (Single stat high-impact %)
     const pctSpec = G.rng.pick(CFG.PCT_UPGRADES);
     items.push({
       kind:'pct_boost', styleTag:'pct',
@@ -391,7 +834,6 @@
       color: pctSpec.color,
     });
 
-    // Dual-Percentage Overclock Pack
     const dualSpec = G.rng.pick(CFG.PCT_DUAL_PACKS);
     items.push({
       kind:'pct_dual', styleTag:'pct_dual',
@@ -403,7 +845,6 @@
       color: dualSpec.color,
     });
 
-    // Element Synergy Dual Pack card
     const synElemId = G.rng.pick(elemList);
     const synElem = CFG.element(synElemId);
     const synTier = RNG.clamp(RNG.pickWeighted(CFG.dropWeights(t), G.rng), 1, CFG.MAX_TIER);
@@ -419,7 +860,6 @@
       color: synElem.color,
     });
 
-    // Forge Tier-Up Card
     items.push({
       kind:'forge_upgrade', styleTag:'arch', badge:'+1 阶',
       kindLabel:'律令锻造', label:'在框部件升阶 +1',
@@ -433,7 +873,6 @@
       desc:'为全部航律框永久增加 +1 规则块槽位（当前 ' + curCap + ' 槽，无硬性上限），可自由叠放更多成语、逻辑分支与副效果。',
       price: CFG.shopPrice('slotCap', 1, t, r), color:'#7FE3F5' });
 
-    // Concurrent Running Frame Expansion Card (frame_cap) OR new active frame
     if (G.rng.next() < 0.58 || G.frames.length >= maxF) {
       items.push({
         kind:'frame_cap', delta:1, styleTag:'arch', badge:'+1 并行',
@@ -448,7 +887,6 @@
         price: CFG.shopPrice('frame', B.shopFrameTier, t, r), color:'#c1a5f2' });
     }
 
-    // Mystery Relic Crate
     items.push({
       kind:'relic_crate', styleTag:'mystery', badge:'随机组合',
       kindLabel:'先驱秘匣', label:'未封缄的星墟盲盒',
@@ -516,20 +954,15 @@
     Audio.play('reward');
   };
 
-  /* ---------------- 奖励（三选一卡池 · 高多样性与高百分比占比） ---------------- */
+  /* ---------------- 奖励（三选一卡池） ---------------- */
   function rewardPool(reason) {
     const isBoss = reason === 'boss';
-    // Slot 1: Architecture / Concurrent Rule Limit / Slot Capacity
     const archPool = isBoss
       ? ['slotCap_and_frame', 'frame_cap', 'slotCap_pack', 'forge_upgrade']
       : ['frame_cap', 'slotCap_and_frame', 'slotCap', 'frame', 'forge_upgrade'];
     const k1 = G.rng.pick(archPool);
-
-    // Slot 2: High-rate Percentage Scaling & Overclock styles
     const pctPool = ['pct_boost', 'pct_boost', 'pct_dual', 'pct_dual', 'overclock_contract'];
     const k2 = G.rng.pick(pctPool);
-
-    // Slot 3: Cultural Verse / Idiom / Synergy / Second Percentage / Relic Crate
     const varietyPool = [
       'verse_card', 'idiom_card', 'pack_synergy',
       'pct_boost', 'pct_dual', 'relic_crate',
@@ -539,7 +972,6 @@
     if (k3 === k2 && varietyPool.length > 1) {
       k3 = varietyPool[(varietyPool.indexOf(k3) + 1) % varietyPool.length];
     }
-
     return [makeReward(k1), makeReward(k2), makeReward(k3)];
   }
 
@@ -619,7 +1051,7 @@
           kindLabel: '先驱秘匣盲盒',
           label: '启封遗落诗律补给匣',
           color: '#FFD678',
-          desc: '立即开出 1 枚精良以上五言诗/成语词条 + 1 项随机百分比增幅（+12%~+18%）+ 14 枚星尘晶！',
+          desc: '立即开出 1 枚精良以上诗律/成语词条 + 1 项随机百分比增幅（+12%~+18%）+ 14 枚星尘晶！',
         };
       }
       case 'pack_synergy': {
@@ -643,8 +1075,8 @@
       case 'verse_card': {
         const vp = Data.randomPart(G.rng, t, { kind:'effect', isVerse:true, minTier: 1 });
         const el = Data.elementOfPart(vp);
-        return { kind:'part', part:vp, styleTag:'verse', badge:'五言诗律',
-          kindLabel:'五言诗律',
+        return { kind:'part', part:vp, styleTag:'verse', badge:(CFG.effect(vp.id)?.meter || '诗律'),
+          kindLabel:'多格律诗律',
           label: Data.tierName(vp) + '·' + Data.label(vp),
           color: el ? el.color : Data.tierColor(vp),
           desc: Data.desc(vp) + ' — ' + Data.attrNote(vp) };
@@ -934,7 +1366,8 @@
   G.gameOver = function (victory) {
     if (G.over) return;
     G.over = true; G.victory = !!victory; G.paused = true;
-    // Auto-claim any completed run bounties before closing
+    G.nodeTransition = null;
+    G.dialogue = null;
     if (Meta) {
       for (const b of Meta.RUN_BOUNTIES) {
         if (!G.bountiesClaimed[b.id] && G.checkBountyReady(b.id)) {
@@ -986,6 +1419,49 @@
     }
   }
 
+  function stepNodeLogic(dt) {
+    if (G.commBar && G.commBar.timer > 0) {
+      G.commBar.timer = Math.max(0, G.commBar.timer - dt);
+      if (G.commBar.timer <= 0) G.commBar = null;
+    }
+    if (G.mode !== 'campaign' || !G.curNode) return;
+    const n = G.curNode;
+    G.nodeTime += dt;
+
+    if (n.type === 'tutorial') {
+      if (G.tutorialSkipped || G.tutorialStep > 5 || G.nodeTime >= (n.duration || 26) + 12) {
+        G.completeNode();
+      }
+    } else if (n.type === 'skirmish' || n.type === 'towers_ch3' || n.type === 'adaptive_ch6') {
+      if (G.nodeKills >= (n.targetKills || 12) || G.nodeTime >= (n.duration || 24) * 1.45) {
+        G.completeNode();
+      }
+    } else if (n.type === 'thermal_ch4') {
+      G.ch4ThermalAcc += dt;
+      if (G.ch4ThermalAcc >= 4.4) {
+        G.ch4ThermalAcc = 0;
+        G.hazards.push({
+          sweepX: G.player.x - 360,
+          vx: 360,
+          halfW: 52,
+          warnTime: 1.05,
+          sweepTime: 2.15,
+          timer: 0,
+          active: false,
+          dmg: 18,
+          done: false,
+        });
+      }
+      if (G.nodeKills >= (n.targetKills || 16) || G.nodeTime >= (n.duration || 28) * 1.5) {
+        G.completeNode();
+      }
+    } else if (n.type === 'epilogue_ch6') {
+      if (G.nodeTime >= 11 && !G.over) {
+        G.gameOver(true);
+      }
+    }
+  }
+
   function loop(ts) {
     const dt = Math.min(0.05, Math.max(0, (ts - G.lastTs) / 1000 || 0));
     G.lastTs = ts;
@@ -995,11 +1471,7 @@
       for (const it of G.items) { if (it.cd > 0) it.cd = Math.max(0, it.cd - dt); }
       Ent.update(G, dt);
       Effects.tick(G, dt);
-
-      // Campaign Victory Condition
-      if (G.mode === 'campaign' && G.stageTargetTime > 0 && G.time >= G.stageTargetTime && G.bossDown >= 1 && G.bossAlive === 0) {
-        G.gameOver(true);
-      }
+      stepNodeLogic(dt);
 
       G.saveAcc += dt;
       if (G.saveAcc >= 5) { G.saveAcc = 0; G.save(); }

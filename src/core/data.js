@@ -1,7 +1,7 @@
 /* data.js —— 多槽位可组合规则语法引擎：
    - 唯一部件实例管理（inv.parts 为真源，绝不复制实例）
    - 支持触发条件(cond) + 逻辑分支(branch) + 多重成语/元素算子(mods[]) + 主效果/五言诗(effect) + 副效果(altE) + 循环次数(count)
-   - 每框拥有独立容量上限 slotCap（可通过商店/遗物/长期养成扩容） */
+   - 支持主线中后期「预配置规则底座 (prebuild)」与「随机应变 / A16 自动巡航彩蛋」判定 */
 (function () {
   const FW = (window.FW = window.FW || {});
   const { CFG, RNG, Audio } = FW;
@@ -63,7 +63,7 @@
 
   function kindLabel(kind) {
     return ({
-      cond:'触发条件', branch:'逻辑分支', mod:'成语/元素算子', effect:'效果/五言律令', count:'循环连段',
+      cond:'触发条件', branch:'逻辑分支', mod:'成语/元素算子', effect:'效果/诗律令', count:'循环连段',
     })[kind] || kind;
   }
 
@@ -143,6 +143,7 @@
       frame.cache = {
         ready:false, threshold:0, segments:0, power:0, amp:1, cost:0,
         cond:null, effect:null, branch:null, altEffect:null, mods:[], elements:[], primaryElement:null,
+        autopilotReady: false,
         used: usedSlots(frame), cap: frame.slotCap || defaultSlotCap(),
         text:'（待补全核心槽位：条件 / 效果 / 次数）',
         attrSummary: '至少装配「触发条件」「主效果」「循环次数」各 1 块，即可运转；多余槽位可塞入分支判断与成语元素。',
@@ -168,11 +169,20 @@
     let nearSpeedup = 0;
     let rampPerSeg = 0;
     let rangeDamageBonus = 0;
+    let altMulBonus = 0;
+    let reactAccel = 0;
+    let improvScale = 0;
+    let hasOrbitMod = false;
     const elems = [];
     const modDefs = [];
 
     const ed = CFG.effect(e.id);
     if (ed.element) elems.push(ed.element);
+
+    const altDef = altPart ? CFG.effect(altPart.id) : null;
+    if (altDef && altDef.element && !elems.includes(altDef.element)) {
+      // keep alt element available for synergy awareness
+    }
 
     for (const mp of modParts) {
       const md = CFG.mod(mp.id);
@@ -194,12 +204,21 @@
       if (md.nearSpeedup) nearSpeedup += md.nearSpeedup;
       if (md.rampPerSeg) rampPerSeg += md.rampPerSeg;
       if (md.rangeDamageBonus) rangeDamageBonus += md.rangeDamageBonus;
+      if (md.altMulBonus) altMulBonus += md.altMulBonus;
+      if (md.reactAccel) reactAccel += md.reactAccel;
+      if (md.improvScale) improvScale += md.improvScale;
+      if (md.orbitTag) hasOrbitMod = true;
       if (md.element && !elems.includes(md.element)) elems.push(md.element);
     }
 
     const branchDef = branchPart ? CFG.branch(branchPart.id) : null;
     if (branchDef) modAmpBonus += 0.06 * CFG.tier(branchPart.tier).q;
-    const altDef = altPart ? CFG.effect(altPart.id) : null;
+
+    if (improvScale > 0) {
+      const edits = Math.min(7, (FW.Game && FW.Game.editCount) || 0);
+      const distinctElems = elems.length + (altDef && altDef.element && !elems.includes(altDef.element) ? 1 : 0);
+      modPowerMul *= 1 + Math.min(0.65, distinctElems * improvScale + edits * 0.04);
+    }
 
     const amp = 1 + A.ampLinear * dc + A.ampLinear * de + A.ampCross * dc * de + modAmpBonus;
     const cd = CFG.cond(c.id);
@@ -216,6 +235,13 @@
     const power = ed.ratio ? Math.min(ed.cap, rawPower) : rawPower;
     const cost = costOf(e);
 
+    // Check Android 16 "巡航·星轨·远航" Autopilot poetic motif combo
+    const hasCruiseCond = !!(cd.cruiseTag || cd.id === 'move');
+    const hasCruiseEff = !!(ed.cruiseTag || (altDef && altDef.cruiseTag));
+    const hasOrbitOrKepler = hasOrbitMod || ed.id === 'verse_kepler_string' || (altDef && altDef.id === 'verse_kepler_string');
+    const autopilotScore = (hasCruiseCond ? 1 : 0) + (hasCruiseEff ? 1 : 0) + (hasOrbitOrKepler ? 1 : 0);
+    const autopilotReady = autopilotScore >= 2;
+
     const primaryElement = elems.length ? CFG.element(elems[elems.length - 1]) : null;
     const elemText = elems.map(id => CFG.element(id)?.name).filter(Boolean).join('+');
     const modText = modDefs.map(m => m.def.label).join(' · ');
@@ -231,8 +257,9 @@
     const attrLines = [];
     attrLines.push('共鸣系数 ×' + amp.toFixed(2) + (elemText ? ' · 附着元素：' + elemText : ' · 无元素（可加元素或成语算子）'));
     if (branchDef) attrLines.push('逻辑门：' + branchDef.desc);
-    if (altDef) attrLines.push('副效果槽：' + altDef.label + '（触发末段或 ELSE 分支时释放）');
+    if (altDef) attrLines.push('副效果槽：' + altDef.label + '（触发末段或分支切换时释放）');
     if (elems.length >= 2) attrLines.push('单框双元素自反应：每次连续命中将直接激荡「' + elems.slice(0,2).map(x=>CFG.element(x)?.name).join('×') + '」反应！');
+    if (autopilotReady) attrLines.push('★ 已唤醒「巡航·星轨」诗律共鸣：出航时自动接通 A16 AUTOPILOT（手操即时接管）');
 
     frame.cache = {
       ready: true, threshold, segments, power, amp, cost,
@@ -242,7 +269,12 @@
       mods: modDefs,
       elements: elems,
       primaryElement,
-      modifiers: { speedBonus, radiusBonus, pierceBonus, extraShots, lowHpBoost, finisherMul, shieldLeech, healOnSeg, nearSpeedup, rampPerSeg, rangeDamageBonus },
+      autopilotReady,
+      modifiers: {
+        speedBonus, radiusBonus, pierceBonus, extraShots, lowHpBoost,
+        finisherMul, shieldLeech, healOnSeg, nearSpeedup, rampPerSeg, rangeDamageBonus,
+        altMulBonus, reactAccel, improvScale,
+      },
       used: usedSlots(frame),
       cap: frame.slotCap || defaultSlotCap(),
       text: partsSummary,
@@ -367,6 +399,14 @@
     frame[slot] = u;
   }
 
+  function markEdited() {
+    if (FW.Game && FW.Game.started) {
+      FW.Game.editCount = (FW.Game.editCount || 0) + 1;
+      if (FW.Game.onTutorialEvent) FW.Game.onTutorialEvent('assemble');
+      if (FW.Game.checkAutopilotFromFrames) FW.Game.checkAutopilotFromFrames();
+    }
+  }
+
   function assign(frames, frame, slot, u, inv, modIndex) {
     const p = byUid(inv, u);
     if (!p) return { ok:false, reason:'部件不存在' };
@@ -376,14 +416,12 @@
     const owner = findOwner(frames, u);
     const oldUid = readSlotUid(frame, slot, modIndex);
 
-    // Same frame check
     if (owner && owner.frame.id === frame.id) {
       if (owner.slot === slot && (slot !== 'mod' || owner.modIndex === modIndex)) {
         return { ok:false, reason:'已装配于该槽位' };
       }
     }
 
-    // Slot capacity check when inserting into an empty optional slot (branch / altE / new mod)
     const isAddingNewBlock = !oldUid && (!owner || owner.frame.id !== frame.id);
     const cap = frame.slotCap || defaultSlotCap();
     if (isAddingNewBlock && usedSlots(frame) >= cap) {
@@ -399,8 +437,8 @@
     }
     writeSlotUid(frame, slot, u, modIndex);
 
-    recalc(frame, inv);
-    if (owner && owner.frame.id !== frame.id) recalc(owner.frame, inv);
+    markEdited();
+    recalcAll(frames, inv);
     if (owner) Audio.play('swap'); else Audio.play('ui');
     return {
       ok:true,
@@ -413,16 +451,16 @@
 
   function unequipSlot(frames, frame, slot, inv, modIndex) {
     if (!frame) return false;
-    if (slot === 'c' || slot === 'e' || slot === 'n') return false; // 核心三件保留在框上
+    if (slot === 'c' || slot === 'e' || slot === 'n') return false;
     if (slot === 'mod') {
       if (!frame.mods || modIndex == null || modIndex < 0 || modIndex >= frame.mods.length) return false;
       frame.mods.splice(modIndex, 1);
     } else if (frame[slot]) {
       frame[slot] = null;
     } else return false;
-    recalc(frame, inv);
+    markEdited();
+    recalcAll(frames, inv);
     Audio.play('ui');
-    void frames;
     return true;
   }
 
@@ -433,9 +471,9 @@
     frame.branch = null;
     frame.altE = null;
     frame.mods = [];
-    recalc(frame, inv);
+    markEdited();
+    recalcAll(frames, inv);
     Audio.play('ui');
-    void frames;
     return count;
   }
 
@@ -458,17 +496,14 @@
   function newInventory(rng, t) {
     const inv = { parts: [], map: new Map() };
     const fixed = [
-      // Frame 0 starter: timer + 电光石火 + 寒星落九天 + 2连段
       makePart('cond',   'timer', 1),
       makePart('effect', 'verse_frost', 1),
       makePart('count',  'count', 1, 2),
       makePart('mod',    'idiom_flash', 1),
-      // Frame 1 starter: hit + 紫电附魔 + 链式牵引 + 1连段
       makePart('cond',   'hit', 1),
       makePart('effect', 'chain', 1),
       makePart('count',  'count', 1, 1),
       makePart('mod',    'mod_volt', 1),
-      // Extra starter toolkit showcasing creative syntax
       makePart('branch', 'if_crowd', 1),
       makePart('branch', 'if_lowhp', 1),
       makePart('mod',    'idiom_stars', 1),
@@ -513,6 +548,84 @@
     }
     recalcAll(frames, inv);
     return frames;
+  }
+
+  /* ★ 主线预配置规则底座构建器（Ch 01～06 开航自动按当前剧情进度预配成型框，并留出余量与备用零件供随手调整） */
+  function buildPreconfiguredLoadout(prebuildSpec, stageOrder) {
+    if (!prebuildSpec || !Array.isArray(prebuildSpec.frames) || !prebuildSpec.frames.length) {
+      const inv = newInventory(null, 0);
+      return { inv, frames: newFrames(inv) };
+    }
+    const inv = { parts: [], map: new Map() };
+    const cap = defaultSlotCap();
+    const baseTier = stageOrder >= 5 ? 2 : 1;
+    const preFrames = prebuildSpec.frames;
+    const desiredCount = Math.max(
+      preFrames.length,
+      CFG.START_FRAMES + ((FW.Meta && FW.Meta.startFrameBonus) ? FW.Meta.startFrameBonus() : 0)
+    );
+    const frames = [];
+    for (let i = 0; i < Math.min(CFG.MAX_FRAMES, desiredCount); i++) {
+      frames.push(makeFrame(i, cap));
+    }
+
+    for (let i = 0; i < preFrames.length && i < frames.length; i++) {
+      const spec = preFrames[i];
+      const f = frames[i];
+      const cp = makePart('cond', spec.c || 'timer', baseTier);
+      const ep = makePart('effect', spec.e || 'volley', baseTier);
+      const np = makePart('count', 'count', baseTier, spec.n || 2);
+      addPart(inv, cp); addPart(inv, ep); addPart(inv, np);
+      f.c = cp.uid; f.e = ep.uid; f.n = np.uid;
+
+      if (spec.branch) {
+        const bp = makePart('branch', spec.branch, baseTier);
+        addPart(inv, bp);
+        f.branch = bp.uid;
+      }
+      if (spec.altE) {
+        const ap = makePart('effect', spec.altE, baseTier);
+        addPart(inv, ap);
+        f.altE = ap.uid;
+      }
+      f.mods = [];
+      for (const mid of (spec.mods || [])) {
+        const mp = makePart('mod', mid, baseTier);
+        addPart(inv, mp);
+        f.mods.push(mp.uid);
+      }
+    }
+
+    // Add curated extras for mid-run tuning & puzzle/counter adjustments
+    for (const ex of (prebuildSpec.extras || [])) {
+      const p = makePart(ex.kind, ex.id || 'count', ex.tier != null ? ex.tier : baseTier, ex.n);
+      addPart(inv, p);
+    }
+
+    // Standard backup toolkit parts
+    const stdExtras = [
+      makePart('cond', 'near', baseTier),
+      makePart('cond', 'react', baseTier),
+      makePart('cond', 'dash', baseTier),
+      makePart('effect', 'shield', baseTier),
+      makePart('effect', 'heal', Math.max(0, baseTier - 1)),
+      makePart('count', 'count', baseTier, 3),
+    ];
+    for (const p of stdExtras) addPart(inv, p);
+
+    // Populate any leftover extra frame unlocked by permanent meta talent
+    for (let i = preFrames.length; i < frames.length; i++) {
+      const f = frames[i];
+      const fc = inv.parts.find(p => p.kind === 'cond' && !findOwner(frames, p.uid));
+      const fe = inv.parts.find(p => p.kind === 'effect' && !findOwner(frames, p.uid));
+      const fn = inv.parts.find(p => p.kind === 'count' && !findOwner(frames, p.uid));
+      if (fc && fe && fn) {
+        f.c = fc.uid; f.e = fe.uid; f.n = fn.uid;
+      }
+    }
+
+    recalcAll(frames, inv);
+    return { inv, frames };
   }
 
   function addFrame(frames, inv, maxFramesLimit) {
@@ -561,6 +674,6 @@
     makeFrame, byUid, indexInv, derive, recalc, recalcAll,
     findOwner, ownerText, ownerDetail, organizeParts, slotWantsKind,
     assign, unequipSlot, unequipAllOptional, addSlotCap, addPart,
-    newInventory, newFrames, addFrame, serialize, deserialize,
+    newInventory, newFrames, buildPreconfiguredLoadout, addFrame, serialize, deserialize,
   };
 })();

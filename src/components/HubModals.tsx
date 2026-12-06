@@ -382,10 +382,21 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
               ) : (
                 <>
                   <AospButton variant="tonal" size="md" icon={<Compass size={15} />} onClick={() => UI.openModal('campaign')}>
-                    选择闯关星章
+                    选择闯关星章 ({snapshot.clearedVol1 ?? 0}/6)
                   </AospButton>
-                  <AospButton variant="filled" size="md" icon={<Play size={15} />} onClick={() => UI.start({ mode: 'endless' })}>
-                    立即开启无尽漂流
+                  <AospButton
+                    variant="filled"
+                    size="md"
+                    icon={snapshot.endlessUnlocked ? <Play size={15} /> : <Lock size={14} />}
+                    onClick={() => {
+                      if (snapshot.endlessUnlocked) UI.start({ mode: 'endless' });
+                      else {
+                        UI.toast(`【封环界壁未破 · 无尽漂流暂锁】（进度：${snapshot.clearedVol1 ?? 0} / 6 章）`);
+                        UI.openModal('campaign');
+                      }
+                    }}
+                  >
+                    {snapshot.endlessUnlocked ? '立即开启无尽漂流' : '先通六章开启无尽'}
                   </AospButton>
                 </>
               )}
@@ -394,100 +405,164 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
         </AospStretchList>
       )}
 
-      {/* SECTION 1: CAMPAIGN STAGES */}
+      {/* SECTION 1: CAMPAIGN STAGES (VOLUME STRUCTURE) */}
       {section === 'campaign' && (
         <div className="flex flex-col gap-3">
-          <div className="text-[12px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-            按序推进五大星域章节；在限定巡航时长内坚守并击退来袭星核即可制霸星章，首次通关获高额永久「星徽」。
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+            <span>
+              B+ 多节点航程制 · 章内继承所有航律框/扩容/词条。通关第 01～06 章撞破静默封环即可正式解锁【无尽漂流】。
+            </span>
+            <span className="font-mono-code font-semibold tabular-nums" style={{ color: snapshot.endlessUnlocked ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-tertiary)' }}>
+              {snapshot.endlessUnlocked
+                ? '无尽漂流已解锁 ✓'
+                : `无尽门禁：${snapshot.clearedVol1 ?? 0} / 6 章`}
+            </span>
           </div>
 
           <AospStretchList className="max-h-[460px] pr-0.5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {CFG.STAGES.map((st: any) => {
-                const cleared = clearedMap[st.id];
-                const prevStage = CFG.STAGES.find((x: any) => x.order === st.order - 1);
-                const unlocked = st.order === 1 || (prevStage && Boolean(clearedMap[prevStage.id]));
-                const biome = CFG.BIOMES[st.biomeIndex] || CFG.BIOMES[0];
+            <div className="flex flex-col gap-4">
+              {(CFG.VOLUMES || []).map((vol: any) => {
+                if (vol.comingSoon) {
+                  return (
+                    <AospCard
+                      key={vol.id}
+                      variant="outlined"
+                      className="p-4 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="font-mono-code text-[11px]" style={{ color: 'var(--md-sys-color-tertiary)' }}>
+                          {vol.code} · 后续连载航域预留
+                        </div>
+                        <div className="text-[15px] font-semibold mt-0.5">{vol.title}</div>
+                        <div className="text-[12px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                          {vol.latin} — {vol.desc}
+                        </div>
+                      </div>
+                      <span className="font-mono-code text-[11px] px-2.5 py-1" style={{ borderRadius: '8px', backgroundColor: 'var(--md-sys-color-surface-container-highest)', color: 'var(--md-sys-color-on-surface-variant)' }}>
+                        Ch 07+ 航标预埋中
+                      </span>
+                    </AospCard>
+                  );
+                }
 
+                const volStages = (vol.stageIds || []).map((sid: string) => CFG.stageDef(sid)).filter(Boolean);
                 return (
-                  <AospCard
-                    key={st.id}
-                    variant={cleared ? 'tonal' : 'filled'}
-                    className="p-4 flex flex-col justify-between gap-3"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono-code text-[11px]" style={{ color: 'var(--md-sys-color-primary)' }}>
-                          STAGE 0{st.order} · {biome.name} · 目标 {UI.fmt(st.duration)}
-                        </span>
-                        <span className="inline-flex items-center gap-0.5">
-                          {[1, 2, 3].map((idx) => (
-                            <Star
-                              key={idx}
-                              size={13}
-                              fill={cleared && cleared.stars >= idx ? 'var(--md-sys-color-tertiary)' : 'transparent'}
-                              style={{
-                                color:
-                                  cleared && cleared.stars >= idx
-                                    ? 'var(--md-sys-color-tertiary)'
-                                    : 'var(--md-sys-color-outline)',
-                              }}
-                            />
-                          ))}
+                  <div key={vol.id} className="flex flex-col gap-2.5">
+                    <AospCard variant="tonal" className="p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-mono-code text-[11px] mr-2" style={{ color: 'var(--md-sys-color-primary)' }}>
+                            {vol.code}
+                          </span>
+                          <span className="text-[15px] font-semibold">{vol.title}</span>
+                        </div>
+                        <span className="font-mono-code text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                          {vol.latin}
                         </span>
                       </div>
-
-                      <div className="text-[16px] font-semibold mt-1">{st.title}</div>
                       <div className="text-[12px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                        {st.subtitle}
+                        {vol.desc}
                       </div>
+                    </AospCard>
 
-                      <div
-                        className="mt-2.5 pt-2 text-[11px] flex flex-col gap-1"
-                        style={{
-                          borderTop:
-                            '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent)',
-                        }}
-                      >
-                        <div className="font-display text-[13px]" style={{ color: 'var(--md-sys-color-primary)' }}>
-                          「{st.verse}」
-                        </div>
-                        <div style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                          星域异象：{st.anomaly}
-                        </div>
-                        <div className="font-mono-code" style={{ color: 'var(--md-sys-color-tertiary)' }}>
-                          首通奖励 +{st.rewardEmblems} 星徽
-                          {cleared ? ` · 最佳 ${cleared.bestScore} 分` : ''}
-                        </div>
-                      </div>
-                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {volStages.map((st: any) => {
+                        const cleared = clearedMap[st.id];
+                        const prevStage = CFG.STAGES.find((x: any) => x.order === st.order - 1);
+                        const unlocked = st.order === 1 || (prevStage && Boolean(clearedMap[prevStage.id]));
+                        const biome = CFG.BIOMES[st.biomeIndex] || CFG.BIOMES[0];
+                        const clue = metaState?.pioneerClues?.[st.id];
+                        const nodeCount = (st.nodes || []).length;
+                        const preFrameCount = (st.prebuild?.frames || []).length;
 
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      {unlocked ? (
-                        <AospButton
-                          variant={cleared ? 'tonal' : 'filled'}
-                          size="sm"
-                          icon={<Play size={14} />}
-                          className="w-full"
-                          onClick={() => UI.start({ mode: 'campaign', stageId: st.id })}
-                        >
-                          {cleared ? '再次挑战星章' : '出航挑战此章'}
-                        </AospButton>
-                      ) : (
-                        <div
-                          className="w-full py-2 px-3 text-center text-[12px] inline-flex items-center justify-center gap-1.5"
-                          style={{
-                            borderRadius: 'calc(12px * var(--m3e-shape-scale, 1))',
-                            backgroundColor: 'var(--md-sys-color-surface-container-highest)',
-                            color: 'var(--md-sys-color-on-surface-variant)',
-                          }}
-                        >
-                          <Lock size={13} />
-                          需先通关前一星章解锁
-                        </div>
-                      )}
+                        return (
+                          <AospCard
+                            key={st.id}
+                            variant={cleared ? 'tonal' : 'filled'}
+                            className="p-4 flex flex-col justify-between gap-3"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono-code text-[11px]" style={{ color: 'var(--md-sys-color-primary)' }}>
+                                  STAGE 0{st.order} · {biome.name} · {nodeCount} 航段
+                                </span>
+                                <span className="inline-flex items-center gap-0.5">
+                                  {[1, 2, 3].map((idx) => (
+                                    <Star
+                                      key={idx}
+                                      size={13}
+                                      fill={cleared && cleared.stars >= idx ? 'var(--md-sys-color-tertiary)' : 'transparent'}
+                                      style={{
+                                        color:
+                                          cleared && cleared.stars >= idx
+                                            ? 'var(--md-sys-color-tertiary)'
+                                            : 'var(--md-sys-color-outline)',
+                                      }}
+                                    />
+                                  ))}
+                                </span>
+                              </div>
+
+                              <div className="text-[16px] font-semibold mt-1">{st.title}</div>
+                              <div className="text-[12px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                                {st.subtitle}
+                              </div>
+
+                              <div
+                                className="mt-2.5 pt-2 text-[11px] flex flex-col gap-1"
+                                style={{
+                                  borderTop:
+                                    '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent)',
+                                }}
+                              >
+                                <div className="font-display text-[13px]" style={{ color: 'var(--md-sys-color-primary)' }}>
+                                  「{st.verse}」
+                                </div>
+                                <div style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                                  预配底座：{preFrameCount} 条航律框 · {st.anomaly}
+                                </div>
+                                {clue && (
+                                  <div className="mt-1 px-2 py-1 text-[11px]" style={{ borderRadius: '8px', backgroundColor: 'var(--md-sys-color-surface-container-highest)', color: 'var(--md-sys-color-on-surface)' }}>
+                                    已破译信标：{clue.verse}
+                                  </div>
+                                )}
+                                <div className="font-mono-code tabular-nums" style={{ color: 'var(--md-sys-color-tertiary)' }}>
+                                  首通奖励 +{st.rewardEmblems} 星徽
+                                  {cleared ? ` · 最佳 ${cleared.bestScore} 分` : ''}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-1">
+                              {unlocked ? (
+                                <AospButton
+                                  variant={cleared ? 'tonal' : 'filled'}
+                                  size="sm"
+                                  icon={<Play size={14} />}
+                                  className="w-full"
+                                  onClick={() => UI.start({ mode: 'campaign', stageId: st.id })}
+                                >
+                                  {cleared ? '再次挑战星章' : '出航挑战此章'}
+                                </AospButton>
+                              ) : (
+                                <div
+                                  className="w-full py-2 px-3 text-center text-[12px] inline-flex items-center justify-center gap-1.5"
+                                  style={{
+                                    borderRadius: 'calc(12px * var(--m3e-shape-scale, 1))',
+                                    backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                                    color: 'var(--md-sys-color-on-surface-variant)',
+                                  }}
+                                >
+                                  <Lock size={13} />
+                                  需先通关前一星章解锁
+                                </div>
+                              )}
+                            </div>
+                          </AospCard>
+                        );
+                      })}
                     </div>
-                  </AospCard>
+                  </div>
                 );
               })}
             </div>
@@ -612,7 +687,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                   </div>
                 </AospCard>
                 {Meta.LORE_CHRONICLES.map((ch: any, idx: number) => {
-                  const locked = idx === 3 && !hasSecretLore;
+                  const locked = (idx === 3 && !hasSecretLore) || (idx === 4 && (snapshot.clearedVol1 ?? 0) < 6 && !snapshot.endlessUnlocked);
                   return (
                     <AospCard key={ch.id} variant={idx === 0 ? 'tonal' : 'filled'} className="p-4">
                       <div className="flex items-center justify-between gap-2">
@@ -625,7 +700,11 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                         className="text-[13px] mt-2 leading-relaxed"
                         style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                       >
-                        {locked ? '【档案加密中】在「秘钥解密」任意破解 1 座先驱机关，或通关第 1 星章后自动译出。' : ch.body}
+                        {locked
+                          ? idx === 4
+                            ? '【星门档案加密中】通关第一星卷全六章撞破静默封环后自动解封。'
+                            : '【档案加密中】在「秘钥解密」任意破解 1 座先驱机关，或通关第 1 星章后自动译出。'
+                          : ch.body}
                       </div>
                     </AospCard>
                   );
@@ -660,7 +739,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                 </div>
 
                 <AospCard variant="tonal" className="p-3.5">
-                  <div className="text-[14px] font-semibold mb-2">五大跨元素签名共鸣反应（异色相遇必爆发）</div>
+                  <div className="text-[14px] font-semibold mb-2">十组跨元素共鸣反应（五行全配对覆盖 · 异色相遇必爆发）</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {CFG.REACTIONS.map((rx: any) => (
                       <div
@@ -733,19 +812,28 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
 
                 <AospCard variant="filled" className="p-3.5">
                   <div className="text-[14px] font-semibold mb-2">
-                    五言单句诗律令（{CFG.EFFECTS.filter((e: any) => e.isVerse).length} 首核心输出）
+                    多格律诗律与双语铭文（{CFG.EFFECTS.filter((e: any) => e.isVerse).length} 律 · 五言/七言/词牌/楚辞/天文双语）
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {CFG.EFFECTS.filter((e: any) => e.isVerse).map((ef: any) => {
                       const el = CFG.element(ef.element);
                       return (
                         <div key={ef.id} className="p-2.5" style={{ borderRadius: '10px', backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}>
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <span className="font-display text-[14px] font-bold" style={{ color: el?.color }}>
                               {ef.label}
                             </span>
-                            {el && <span className="text-[11px] font-mono-code tabular-nums" style={{ color: el.color }}>{el.label} · 基础 {ef.base}</span>}
+                            {el && (
+                              <span className="text-[11px] font-mono-code tabular-nums whitespace-nowrap" style={{ color: el.color }}>
+                                {ef.meter || '诗律'} · {el.label} · {ef.base}
+                              </span>
+                            )}
                           </div>
+                          {ef.motto && (
+                            <div className="text-[11px] mt-0.5 font-display" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                              「{ef.motto}」
+                            </div>
+                          )}
                           <div className="text-[11px] mt-1">{ef.desc}</div>
                           <div className="text-[11px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
                             {ef.attr}

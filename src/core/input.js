@@ -13,6 +13,9 @@
     if (k.w || k.arrowup)    y -= 1;
     if (k.s || k.arrowdown)  y += 1;
     Input.moveX = x; Input.moveY = y;
+    if ((x !== 0 || y !== 0) && FW.Game && FW.Game.cancelAutopilotFromInput) {
+      FW.Game.cancelAutopilotFromInput();
+    }
   }
 
   function isTextTarget(target) {
@@ -45,7 +48,7 @@
         if (FW.UI) FW.UI.renderOverlay(G);
       } else if (k === 'r' && G.over) {
         G.newGame({ mode: G.mode, stageId: G.stageId });
-      } else if (k === 'escape' && G.modal && G.modal !== 'start' && G.modal !== 'over' && G.modal !== 'reward') {
+      } else if (k === 'escape' && G.modal && G.modal !== 'start' && G.modal !== 'over' && G.modal !== 'reward' && G.modal !== 'dialogue' && G.modal !== 'node_clear') {
         G.closeModal();
       }
     });
@@ -79,6 +82,9 @@
         knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
         Input.joy.dx = dx / R; Input.joy.dy = dy / R;
         Input.moveX = Input.joy.dx; Input.moveY = Input.joy.dy;
+        if (Math.hypot(Input.moveX, Input.moveY) > 0.08 && FW.Game && FW.Game.cancelAutopilotFromInput) {
+          FW.Game.cancelAutopilotFromInput();
+        }
       }
       zone.addEventListener('pointerdown', e => {
         e.preventDefault();

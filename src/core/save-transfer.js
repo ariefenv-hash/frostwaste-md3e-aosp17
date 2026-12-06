@@ -58,11 +58,18 @@
     return { version: 1, checksum: fnv1a(JSON.stringify(state)), state: state };
   }
   function buildBundle() {
+    let metaObj = null;
+    try { metaObj = JSON.parse(get(KEY_META) || 'null'); } catch (e) { metaObj = null; }
     return {
       format: FORMAT, formatVersion: VERSION, exportedAt: new Date().toISOString(),
-      app: { name: '星墟 · 轨道航志', saveKey: KEY_SAVE },
+      app: {
+        name: '星墟 · 轨道航志',
+        saveKey: KEY_SAVE,
+        shipName: metaObj && metaObj.shipName ? metaObj.shipName : '',
+        shipMotto: metaObj && metaObj.shipMotto ? metaObj.shipMotto : '',
+      },
       game: gameEnvelope(),
-      meta: (() => { try { return JSON.parse(get(KEY_META) || 'null'); } catch (e) { return null; } })(),
+      meta: metaObj,
       best: get(KEY_BEST),
       settings: (() => { try { return JSON.parse(get(KEY_THEME) || 'null'); } catch (e) { return null; } })(),
       wallpaper: wallpaperDataUrl(),
@@ -117,6 +124,7 @@
     const st = game && game.state;
     return { game, meta, settings, wallpaper, best, kind, summary: {
       kind, exportedAt,
+      shipName: (meta && meta.shipName) || (o.app && o.app.shipName) || '',
       time: st && typeof st.time === 'number' ? st.time : null,
       kills: st && typeof st.kills === 'number' ? st.kills : null,
       crystals: st && typeof st.crystals === 'number' ? st.crystals : null,
@@ -130,7 +138,15 @@
     writeLock = true;
     try {
       if (parsed.settings) set(KEY_THEME, JSON.stringify(parsed.settings));
-      if (parsed.meta) set(KEY_META, JSON.stringify(parsed.meta));
+      if (parsed.meta) {
+        const prevCleared = Object.keys(parsed.meta.stagesCleared || {}).length;
+        if ((!parsed.meta.v || parsed.meta.v < 2) && (parsed.meta.totalRuns > 0 || parsed.meta.bestScore > 0 || prevCleared >= 5)) {
+          parsed.meta.endlessExempt = true;
+          parsed.meta.bootSeen = true;
+          if (!parsed.meta.shipName) parsed.meta.shipName = '孤舟·承志';
+        }
+        set(KEY_META, JSON.stringify(parsed.meta));
+      }
       if (parsed.best !== null) set(KEY_BEST, parsed.best);
       if (parsed.game) set(KEY_SAVE, JSON.stringify(parsed.game.state));
       if (wpBlob) {

@@ -190,7 +190,7 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 
 | 文件 | 新增 | 内容 |
 |---|---|---|
-| `src/core/config.js` | +58 行 | 3 个事件触发器（星芒暴击 / 星域巡航 / 道具共振）、3 个逻辑分支（强敌贯破 / 高速连射 / 双律并行真门）、6 枚成语算子（连珠妙语 / 剑走偏锋 / 沧溟镜像仪 / 众星捧月 / 浴火重生 / 紫电锁天枢）、4 首五言律令（星落万象明 / 冰心裁月魄 / 周天齐射 / 紫电锁天枢）、4 件道具（五行触媒芯 / 太曜棱镜阵 / 沧溟镜像仪 / 牵引核心） |
+| `src/core/config.js` | +58 行 | 3 个事件触发器（星芒暴击 `crit` / 星域巡航 `move` / 道具共振 `item`）；3 个逻辑分支（若遇强敌则贯破 `if_boss` / 若高速巡航则连射 `if_moving` / 双律并行真门 `if_chain_alt`）；6 枚成语算子（连珠妙语 `idiom_bounce` / 雷厉风行 `idiom_thunder` / 镜花水月 `idiom_mirror` / 浴火重生 `idiom_phoenix` / 众星捧月 `idiom_orbit` / 剑走偏锋 `idiom_edge`）；4 首五言律令（星落万象明 `verse_nova_star`〔motto: 星落万象明，齐矢指苍溟〕 / 冰心裁月魄 `verse_frost_blade`〔motto: 冰心裁月魄，半刃寒九幽〕 / 紫电锁天枢 `verse_volt_cage`〔motto: 紫电锁天枢，千钧镇荒墟〕 / 赤焰踏风行 `verse_ember_halo`〔motto: 赤焰踏风行，逆轨不须停〕）；3 件主动道具（五行触媒芯 `reaction_core` / 太曜棱镜阵 `astral_prism` / 沧溟镜像仪 `tide_mirror`）+ 5 类商店/掉落 case（`forge_upgrade` / `slotCap_pack` / `pack_synergy` / `idiom_card` / `verse_card`）。另注：3 枚主线交互成语算子（`idiom_feint` / `idiom_channel` / `idiom_improv`）单列于第 9 轮第一星卷扩充 |
 | `src/core/game.js` | +227 行 | 8 种商店/掉落 case（`tide_mirror` / `astral_prism` / `reaction_core` / `forge_upgrade` / `slotCap_pack` / `pack_synergy` / `idiom_card` / `verse_card`）、存档扩展（`shop` 全字段序列化、`statLv` / `chargeBonus` / `pickupBonus` 回读合并） |
 | `src/core/effects.js` | +110 行 | 4 首律令与 3 个逻辑分支的实际释放逻辑、`chargeBonus` 充能倍率接入 |
 | `src/core/entities.js` | +16 行 | `astral` 元素暴击、`move` 距离累计事件、`volt` 眩晕、拾取范围加成 |
@@ -420,3 +420,32 @@ A17 patch + 34px PlatLogo）。现改为：
 
 > 整合期间远端另有一笔并行提交 `87a1fe76`（`docs: 星墟设定汇总（交接版）`），
 > 已原样保留进整合包，未覆盖、未删除。
+
+
+---
+
+## 第 10 轮 · 第一星卷剧情扩充整合与审计整改（本次推送）
+
+来源：用户上传 `frostwaste-md3e-aosp17.zip.txt`（去后缀为 zip，**76 条目** / 389,687 B / sha256 `63602d45…a530a59`，`testzip()` 无损坏）。该包由另一实例按只读审计清单完成整改；本轮在既有 `main`（第 9 轮「功能取新包 / 工程文档部署取线上」）之上**选择性整合**，沿用同一纪律：业务功能取新包、工程文档与部署取线上、绝不整包覆盖。
+
+### 一、功能增量（`src/` 全量取新包）
+
+- 第一星卷《初航断句 · 封环之内》：`VOLUMES` 6 章 25 航段、`VOL. II` 顺延接口、预配置底座、无尽漂流门禁与老档豁免、执律烙印舰名 / 舰铭 / `BOOT_LOG` 冷启动日志、`clueReward` 与编年档案。
+- 卡池扩容：成语算子 14 → **17**、律令 10 → **20**（五言 12 / 七言 3 / 词牌 3 / 楚辞 1 / 双语题铭 1）、`CFG.EFFECTS` 28 项、`CFG.CONDS` 12、`CFG.ITEMS` 8、10 组五行跨元素共鸣反应；`meter` 字段进图鉴展示。
+- 既有第 9 轮功能（`PCT_UPGRADES` / `QUICK_PRESETS` / `maxFrames` / `quickstart` / `styleTag` / `badge` / `contract` / 升阶卡池）逐项核对全部保留。
+- AOSP 17 真源资产（12 层 patch XML、95 条 platlogo、10 条纹理、aosp 组件、tokens、theme、ripple / HCT / Monet、字体、Capacitor 插件）逐字节未动；依赖版本号一个未动。
+
+### 二、审计整改闭环
+
+- 模板三文件不存在；`package.json` 名称 `frostwaste-md3e-aosp17`、7 个零引用依赖已移除；`vite.config.ts` 无 `DISABLE_HMR` / `copy-unbundled-src-assets` 且保留 `base:'./'`；`.gitignore` 无 `!.env.example`。
+- 第 5 轮清单按包内真实 label / id 逐名对齐：分支补全为 `若遇强敌则贯破 (if_boss)` / `若高速巡航则连射 (if_moving)` / `双律并行真门 (if_chain_alt)`；6 枚成语与 3 枚主线交互算子拆分；4 首五言律令改回 `赤焰踏风行 (verse_ember_halo)` 并补 motto；道具改为「3 件主动道具 + 5 类商店/掉落 case」。虚构条目名、被误作律令名的 desc 短语、两处分支简称均已更正。
+- 轮次编号：本仓第 1~10 轮仅指本项目整合线；`src/theme/{fonts,hct,motion,ripple}.js` 注释中的第 25/29/30/32/37/39 轮来自上游 `md3e-try` 移植线，互不隶属。`src/core/config.js` 的轮次化注释改为中性「第一星卷主线扩充」。
+- 全量闸口径统一为「实现层无 16dp 变体启用（说明性注释允许保留）」。
+
+### 三、静态自检与本次修订
+
+- 新增 `scripts/verify-integrity.mjs`（`npm run check`），复用既有 `esbuild` devDependency，**零新增依赖**；接入 `.github/workflows/deploy-pages.yml`（`npm install` 之后、构建之前）。
+- 自检覆盖：模板清理与工作流、依赖版本锁定、`CFG` 计数与中文 label 对齐、全量闸（过冲曲线 / CSS 渐变 / `spawnRipple` / `0.085` / 实现层 `16dp` / 拉伸 `translateY`）、21 个 `.js` 与 30 个 `.ts/.tsx` 语法解析。
+- 推送前修订：来源包条目数按实际记为 **76**（历史初版 67 / 上一审计包 77，三者区分）；校验脚本里锁死条目数与小节标题的字面串断言改为语义化，避免文档改字即 CI 红；措辞「零外部依赖」改「零新增依赖」；沿用线上已验证的 Node 22 部署链并补 `npm run check`；`package.json` 的 `clean` 去掉早已不存在的 `server.js`。
+- `docs/设定汇总.md` / `docs/项目简介.md` 为第 9 轮交接文档，本次**原样保留**（整包覆盖会删除它们）。
+- 状态：本轮已推送 `main`，`gh-pages` 由工作流自动重建。

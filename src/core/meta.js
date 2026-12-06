@@ -1,4 +1,4 @@
-/* meta.js —— 长期发展体系、闯关星章、随身战术道具、长契/悬赏任务与星域解密引擎 */
+/* meta.js —— 长期发展体系、执律烙印舰名、无尽门禁与老档豁免、分卷章节线索、随身道具与解密引擎 */
 (function () {
   const FW = (window.FW = window.FW || {});
   const { CFG, Audio } = FW;
@@ -31,6 +31,7 @@
     { id:'lq_react_60',  title:'五行共振大师', desc:'累计触发 60 次跨元素反应', target:60,  stat:'totalReactions', reward:36 },
     { id:'lq_boss_2',    title:'星核讨伐者',   desc:'累计击败 2 位星核首领',   target:2,   stat:'totalBosses', reward:24 },
     { id:'lq_stage_1',   title:'突破碎岩前哨', desc:'在闯关模式通关第 1 星章', target:1,   stat:'stagesCount', reward:22 },
+    { id:'lq_stage_6',   title:'撞破静默封环', desc:'通关第一星卷全六章并解锁无尽漂流', target:6, stat:'stagesCount', reward:50 },
     { id:'lq_puzzle_2',  title:'秘钥破译者',   desc:'在解密密室破解 2 座机关', target:2,   stat:'puzzlesCount', reward:26 },
   ];
 
@@ -43,18 +44,25 @@
 
   const LORE_CHRONICLES = [
     { id:'lore_1', title:'卷一 · 航志纪年与「活体律令」', unlockBy:'默认解锁',
-      body:'旧联邦崩解于第十七次轨道大迁徙之后，残留的自动星坞丧失了固定火控协议，却唯独对「因果句式」保有最高优先级响应。流亡领航员于是抛弃死板的火炮图纸，转而采撷零落的时空条件、四字古语与五言残诗，于真空中临阵织就随战局呼吸演化的作战律令。' },
-    { id:'lore_2', title:'卷二 · 五行相态与塌缩共鸣律', unlockBy:'默认解锁',
-      body:'深空真空中游弋着五种高能相态微粒：凛雪封轨的「寒霜」、焚铁成灰的「余烬」、百骸皆痹的「紫电」、纳川成盾的「沧汐」与破壁无阻的「太曜」。任二相异粒子于敌躯交会便会瞬间塌缩——霜雷超导碎甲、霜烬寒热爆震、雷汐感电导流、烬曜耀斑日冕、汐曜月潮回响，将孤立词条化作交响风暴。' },
-    { id:'lore_3', title:'卷三 · Cinnamon Bun 星象仪遗迹', unlockBy:'默认解锁',
-      body:'航图经纬以一枚永旋的 Cinnamon Bun 螺旋星核为绝对原点。游弋于静默阵列与余晖环群之间的 Sputnik 双极信标与纹理行星，仍在忠实诵读古旧系统内核里的开普勒调度诗行。' },
-    { id:'lore_4', title:'卷四 · 遗诏殿的五言诗碑', unlockBy:'破解任意解密或通关星章解锁',
-      body:'先驱舰队驶入事件视界前，于每座着陆信标的钛晶碑面上镌刻一句五言残诗——「寒星落九天」「惊雷裂苍穹」「长风破万里」「孤舟横野渡」。后世译码官才惊觉，它们并非风雅题跋，而是经由古汉语平仄极限压缩的高阶谐振波频密钥。' },
+      body:'旧联邦崩解于第十七次轨道大迁徙之后，残留的自动星坞丧失了固定火控协议，却唯独对「因果句式」保有最高优先级响应。流亡领航员于是抛弃死板的火炮图纸，转而采撷零落的时空条件、四字古语与多格律残诗，于真空中临阵织就随战局呼吸演化的作战律令。' },
+    { id:'lore_2', title:'卷二 · 五行相态与十重塌缩共鸣', unlockBy:'默认解锁',
+      body:'深空真空中游弋着五种高能相态微粒：「寒霜」「余烬」「紫电」「沧汐」「太曜」。十对相异组合各自对应一条独立共鸣式——超导碎甲、寒热爆裂、感电导流、耀斑日冕、月潮回响、冻潮滞域、霜星折光、炽电过载、沧焰蒸腾与紫曜天罚，让自由配装成为真正的战法交响。' },
+    { id:'lore_3', title:'卷三 · Cinnamon Bun 星象仪与黄旗零号礁', unlockBy:'默认解锁',
+      body:'航图经纬以一枚永旋的 Cinnamon Bun 螺旋星核（Android 17）为原点；Sputnik（A15）作双极信标；Autopilot（A16）在撞破星门后接管姿态调整，引领飞船降落于零号出港礁并竖起黄色着陆旗。' },
+    { id:'lore_4', title:'卷四 · 遗诏殿的四重诗碑与第 17 次大迁徙', unlockBy:'破解任意解密或通关第 1 星章解锁',
+      body:'先驱主力舰队并未消亡——百年前殿后护航舰「烛龙七号」焚尽自己并焊死星门，将「星沉万籁绝，断句照幽明 / 冻湖不语雷先动，千顷寒波应律鸣 / 裂渊焚旧轨兮，岂无舟以继长明？ / 五行相生灭，长夜自此明」化作四重波频密钥，等待后世领航员重聚破关。' },
+    { id:'lore_5', title:'卷五 · 零号出港礁与第二星卷前瞻', unlockBy:'通关第一星卷全六章解锁',
+      body:'Portae patent. —— 当「零号守门核」轰然碎裂，星门之外再无旧联邦的既定航标。孤舟于零号礁插下黄旗，正待启程驶向第二星卷《悬臂之外》。' },
   ];
 
   function defaultState() {
     return {
-      v: 1,
+      v: 2,
+      shipName: '',
+      shipMotto: '一苇渡星海',
+      bootSeen: false,
+      endlessExempt: false,
+      autopilotUnlocked: false,
       emblems: 18,
       totalRuns: 0,
       totalKills: 0,
@@ -65,10 +73,25 @@
       stagesCleared: {},
       questsClaimed: {},
       puzzlesSolved: {},
+      pioneerClues: {},
     };
   }
 
   let state = defaultState();
+
+  function applyLegacyExemption(parsed) {
+    // 兼容老存档/导入的旧版满进度或已出航多局的老存档：若无 v2 标记但已有历史战绩或已通 5 章，自动豁免无尽门禁并默认命名
+    const clearedLen = Object.keys(parsed.stagesCleared || {}).length;
+    const isLegacyV1 = (!parsed.v || parsed.v < 2);
+    if (isLegacyV1 && ((parsed.totalRuns || 0) > 0 || (parsed.bestScore || 0) > 0 || clearedLen >= 5)) {
+      state.endlessExempt = true;
+      state.bootSeen = true;
+      if (!state.shipName) state.shipName = '孤舟·承志';
+    }
+    if (clearedLen >= 6) {
+      state.autopilotUnlocked = true;
+    }
+  }
 
   function load() {
     try {
@@ -81,6 +104,9 @@
           state.stagesCleared = parsed.stagesCleared || {};
           state.questsClaimed = parsed.questsClaimed || {};
           state.puzzlesSolved = parsed.puzzlesSolved || {};
+          state.pioneerClues = parsed.pioneerClues || {};
+          state.v = 2;
+          applyLegacyExemption(parsed);
         }
       }
     } catch (e) {}
@@ -137,6 +163,29 @@
     return { firstTime, reward: firstTime ? (reward || 16) : 0 };
   }
 
+  function setShipIdentity(name, motto) {
+    const cleanName = String(name || '').trim().slice(0, 18);
+    if (!cleanName) return { ok:false, reason:'请输入或随机选用舰名' };
+    const cleanMotto = String(motto || state.shipMotto || '一苇渡星海').trim().slice(0, 26);
+    state.shipName = cleanName;
+    state.shipMotto = cleanMotto;
+    state.bootSeen = true;
+    save();
+    if (Audio) Audio.play('reward');
+    return { ok:true, shipName: cleanName, shipMotto: cleanMotto };
+  }
+
+  function isEndlessUnlocked() {
+    const vol1Stages = (CFG.STAGES || []).filter(s => (s.vol || 1) === 1);
+    const clearedVol1 = vol1Stages.filter(s => Boolean(state.stagesCleared && state.stagesCleared[s.id])).length;
+    return clearedVol1 >= 6 || !!state.endlessExempt;
+  }
+
+  function clearedVol1Count() {
+    const vol1Stages = (CFG.STAGES || []).filter(s => (s.vol || 1) === 1);
+    return vol1Stages.filter(s => Boolean(state.stagesCleared && state.stagesCleared[s.id])).length;
+  }
+
   function recordRunEnd(game, victory) {
     if (!game) return { earnedEmblems: 0 };
     const sc = CFG.score(game.time || 0, game.kills || 0, game.bossDown || 0);
@@ -158,6 +207,13 @@
         bestTime: Math.round(game.time || 0),
         bestScore: Math.max(prev ? prev.bestScore : 0, sc),
       };
+      if (st && st.clueReward) {
+        state.pioneerClues = state.pioneerClues || {};
+        state.pioneerClues[st.id] = st.clueReward;
+      }
+      if (clearedVol1Count() >= 6) {
+        state.autopilotUnlocked = true;
+      }
     }
     state.emblems += earned;
     save();
@@ -179,6 +235,9 @@
     statValue,
     claimQuest,
     solvePuzzle,
+    setShipIdentity,
+    isEndlessUnlocked,
+    clearedVol1Count,
     recordRunEnd,
     startFrameBonus: () => getTalentLv('startFrame'),
     slotCapBonus:    () => getTalentLv('slotCap'),
@@ -191,6 +250,8 @@
     setStateRaw(next) {
       if (next && typeof next === 'object') {
         state = Object.assign(defaultState(), next);
+        applyLegacyExemption(next);
+        state.v = 2;
         save();
       }
     },
