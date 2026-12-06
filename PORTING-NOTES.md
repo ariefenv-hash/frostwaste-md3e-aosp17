@@ -163,3 +163,51 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 校验：esbuild + `node --check` 通过；11 形状 72 点且 r≤1.001；7 段 morph 径向差
 0.044–0.265；中间帧最大跳变 5.51px；scaleFactor 0.7082 × 0.7917 = 0.5606。
 详见 `形变加载器校准说明.md`。
+
+
+---
+
+## 第 5 轮 · 上传包新改动整合（模板回归已排除）
+
+用户再次上传 `frostwaste-md3e-aosp17.zip.txt`（73 条目 / 319,798 B）。
+逐文件比对：与第 4 轮成果 **58 文件字节一致**（含 4 个校准文件
+`MaterialShapes.ts` / `AospLoadingIndicator.tsx` / `AospStretchList.tsx` /
+`aospTokens.ts`），说明前 4 轮校准**未退化**；差异集中在 12 文件。
+
+### 一、排除的模板回归（3 文件 + 2 配置 + 1 gitignore）
+
+`.env.example` / `metadata.json` / `bun.lock` 三个独立模板文件删除；
+`package.json` 回灌修好版（`react-example` → 仓库名，移除
+`@google/genai` / `express` / `dotenv` / `motion` / `tsx` / `autoprefixer` /
+`@types/express` 共 7 个零引用依赖，**版本号一个未动**）；
+`vite.config.ts` 回灌 320 B 修好版（去掉 `DISABLE_HMR` 与
+`copy-unbundled-src-assets` 脚手架块，保留 `base:'./'`）；
+`.gitignore` 去掉 `!.env.example`；
+`.github/workflows/deploy-pages.yml` 回灌（上传包被平台过滤了点目录，
+这正是「只剩不带点文件」的成因）。
+
+### 二、合并的新改动（9 文件 · 功能层，均保留）
+
+| 文件 | 新增 | 内容 |
+|---|---|---|
+| `src/core/config.js` | +58 行 | 3 个事件触发器（星芒暴击 / 星域巡航 / 道具共振）、3 个逻辑分支（强敌贯破 / 高速连射 / 双律并行真门）、6 枚成语算子（连珠妙语 / 剑走偏锋 / 沧溟镜像仪 / 众星捧月 / 浴火重生 / 紫电锁天枢）、4 首五言律令（星落万象明 / 冰心裁月魄 / 周天齐射 / 紫电锁天枢）、4 件道具（五行触媒芯 / 太曜棱镜阵 / 沧溟镜像仪 / 牵引核心） |
+| `src/core/game.js` | +227 行 | 8 种商店/掉落 case（`tide_mirror` / `astral_prism` / `reaction_core` / `forge_upgrade` / `slotCap_pack` / `pack_synergy` / `idiom_card` / `verse_card`）、存档扩展（`shop` 全字段序列化、`statLv` / `chargeBonus` / `pickupBonus` 回读合并） |
+| `src/core/effects.js` | +110 行 | 4 首律令与 3 个逻辑分支的实际释放逻辑、`chargeBonus` 充能倍率接入 |
+| `src/core/entities.js` | +16 行 | `astral` 元素暴击、`move` 距离累计事件、`volt` 眩晕、拾取范围加成 |
+| `src/core/data.js` | +19 行 | `makePart` 按 `isIdiom` / `isVerse` / `element` 过滤候选池，支持指定类型掉落 |
+| `src/components/RuleAssembler.tsx` | +260 行 | 拖拽装配强化：`createPortal` ghost、`findDropTargetAt`、`hoverTarget` 落点高亮、`quickDropTargets` 快捷投放、`dragCleanupRef` 生命周期清理 |
+| `src/components/HubModals.tsx` | +47 行 | 图鉴按「逻辑分支门 / 成语算子 / 五言律令」三类分区并动态显示数量 |
+| `src/components/SettingsModal.tsx` / `GameModals.tsx` | 各 1 行 | `aospPreviewFallback` 兜底、帮助文案补「单框无限扩容」 |
+
+### 三、一致性校验
+
+- 21 个 JS `node --check`、26 个 TS/TSX esbuild + `node --check` **全过**
+- 90 个 config id 中新增 24 个全部在列；7 个新效果/分支与 8 个新道具
+  **均有对应 case 实现**
+- `Effects.emit` 按 `cond.event` 匹配，`crit/move/item` 三个新事件闭环成立
+- 存档链完整：snapshot 含 `chargeBonus/pickupBonus/statLv/shop` 全字段，
+  `save-transfer.js` 为整体信封，无需改动
+- 全库扫描：过冲曲线 / CSS 渐变 / `spawnRipple` / `0.085` / `sampleScallop` /
+  16dp 开关变体 / 拉伸平移 **在源码中 0 命中**（残留命中仅在本文件与 README
+  的历史问题描述里）
+- AOSP17 铁律、Web 版旁证声明、4 轮校准文件全部原样保留

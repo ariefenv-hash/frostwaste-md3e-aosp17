@@ -54,6 +54,9 @@
     { id: 'boss',   label: '星核现身',   kind: 'event', event: 'boss',   base: 1, unit: '次', desc: '每位星核登场时', attr:'Boss 战开场先手必杀，配合高倍段数瞬发重击。' },
     { id: 'react',  label: '元素反应',   kind: 'event', event: 'react',  base: 2, unit: '次', desc: '任意两种不同元素碰撞触发反应时', attr:'双元素联动引擎！不同框挂不同元素即可互推连发。' },
     { id: 'shield', label: '护盾生灭',   kind: 'event', event: 'shield', base: 2, unit: '次', desc: '护盾获得或受击消耗时', attr:'配「移花接木 / 偏导护盾」构成自循环反伤装甲。' },
+    { id: 'crit',   label: '星芒暴击',   kind: 'event', event: 'crit',   base: 4, unit: '次', desc: '太曜暴击、画龙末段或超导破防命中时', attr:'暴击链核心触发器，适合与「太曜附魔 / 画龙点睛」相互循环。' },
+    { id: 'move',   label: '星域巡航',   kind: 'event', event: 'move',   base: 6, unit: '程', desc: '每累计航行一段距离自动计 1 程', attr:'高速走位流派引擎，越积极风筝机动释放越勤快。' },
+    { id: 'item',   label: '道具共振',   kind: 'event', event: 'item',   base: 1, unit: '次', desc: '每次启用随身战术道具 (1/2/3) 时', attr:'主动开启的瞬间立即伴随本框满额连发，打造瞬间核爆连携。' },
   ];
 
   /* 逻辑分支 / 判断算子（PROGRAMMABLE BRANCH BLOCKS） */
@@ -73,6 +76,15 @@
     { id:'if_else_guard', label:'若满盾强攻否则护主', short:'有盾强攻/无盾回盾',
       desc:'拥有护盾时主效果伤害 +35%；若当前护盾为 0，改为先释放副效果（若未装副效果则回 14 护盾）。',
       attr:'真正的 IF-ELSE 分支门：无盾保命、有盾全力倾泻。' },
+    { id:'if_boss', label:'若遇强敌则贯破', short:'强敌×1.65/杂兵扩域',
+      desc:'若最近目标为星核 Boss 或巨构体 (血量≥80)，伤害 ×1.65 且穿透 +3；否则范围效果扩大 +35%。',
+      attr:'对单攻坚与日常清杂自动切换，专治后期大肉盾与 Boss。' },
+    { id:'if_moving', label:'若高速巡航则连射', short:'巡航加速/悬停回盾',
+      desc:'航速全开或跃迁期间主效果强度 ×1.35 且弹速 +40%；原地悬停时每段回复 +5 护盾并兼放副效。',
+      attr:'游击时极致倾泻，驻守时化身铁壁堡垒。' },
+    { id:'if_chain_alt', label:'双律并行真门', short:'主副效果每段齐发',
+      desc:'每段同时以 85% 强度并列释放主效果与副效果（需装有副效果，否则主效果伤害 +25%）。',
+      attr:'打破单段限制的豪华复合门，把两首诗或两个技能绑进同一个连段里！' },
   ];
 
   /* 四字成语 & 元素附魔修饰算子（MODS —— 单框可组合多个！） */
@@ -118,9 +130,27 @@
     { id:'idiom_willow', label:'百步穿杨', isIdiom:true, element:'astral', rangeDamageBonus:0.40, pierceBonus:2,
       desc:'弹道穿透 +2，目标距离越远伤害越高（最远 +40%）。',
       attr:'远程狙击与「长风破万里」最佳搭档，穿透整条敌阵。' },
+    { id:'idiom_bounce', label:'连珠妙语', isIdiom:true, element:'tide', extraShots:1, pierceBonus:2, thrMul:0.90, powerMul:1.04,
+      desc:'额外弹道 +1，穿透 +2，触发阈值 -10%，附「汐」印。',
+      attr:'弹幕兼备穿透与高频回转，能顺畅挂起大面积沧汐护盾。' },
+    { id:'idiom_thunder', label:'雷厉风行', isIdiom:true, element:'volt', speedBonus:0.45, thrMul:0.82, powerMul:1.08,
+      desc:'触发阈值 -18%，弹速 +45%，基础强度 +8%，附「雷」印。',
+      attr:'极致提速的雷系引擎，与电光石火叠加可实现连珠滚雷。' },
+    { id:'idiom_mirror', label:'镜花水月', isIdiom:true, element:'frost', radiusBonus:0.30, shieldLeech:0.14, powerMul:1.02,
+      desc:'技能范围 +30%，造成伤害的 14% 转为偏导护盾，附「霜」印。',
+      attr:'把范围霜爆变为大范围冻场兼吸盾神技。' },
+    { id:'idiom_phoenix', label:'浴火重生', isIdiom:true, element:'ember', lowHpBoost:0.35, healOnSeg:2.5, powerMul:1.12,
+      desc:'每次规则段释放回复 2.5 点生命（半血以下增伤 +35%），附「烬」印。',
+      attr:'输出框自带持续回血续航，残血时愈战愈勇。' },
+    { id:'idiom_orbit', label:'众星捧月', isIdiom:true, element:'astral', extraShots:2, radiusBonus:0.30, powerMul:1.05,
+      desc:'副弹幕/落雷数量 +2，范围效果扩大 +30%，附「曜」印。',
+      attr:'扩大轰炸覆盖面，暴击与群伤密度显著攀升。' },
+    { id:'idiom_edge', label:'剑走偏锋', isIdiom:true, element:null, thrMul:0.70, segBonus:2, powerMul:0.90,
+      desc:'触发阈值骤降 -30% 且释放段数 +2（单段倍率微调至 90%）。',
+      attr:'极限高频率刷屏核心，把所有按次数/命中算子的威力翻倍激发！' },
   ];
 
-  /* 效果表：8 项基础战术效果 + 6 项五言单句诗律令效果（自带元素与属性解说） */
+  /* 效果表：8 项基础战术效果 + 10 项五言单句诗律令效果（自带元素与属性解说） */
   const EFFECTS = [
     { id:'volley', label:'光子齐射', base:12, desc:'朝瞄准方向扇形射出光子束',
       attr:'扇形 5 发弹幕，触发「命中」条件最快的基础武器框。',
@@ -170,6 +200,22 @@
       desc:'【五言律令·双相】唤出冰月双环护体清敌，同时为舰体恢复 6 点耐久与 4 点护盾。',
       attr:'输出兼顾双回复（血+盾），容错率极高的常驻护航诗句。',
       rBase:96, rPer:1.8, rCap:240, healGain:6, shieldGain:4 },
+    { id:'verse_nova_star', label:'星落万象明', isVerse:true, element:'astral', base:15,
+      desc:'【五言律令·曜】周天齐射 6 枚星曜光矢自动锁定附近敌阵，弹道自带 +2 穿透。',
+      attr:'多目标散射兼穿透，快速触发「光束命中」与「星芒暴击」。',
+      shots:6, pierce:2, speedMul:1.28, per:0.55 },
+    { id:'verse_frost_blade', label:'冰心裁月魄', isVerse:true, element:'frost', base:22,
+      desc:'【五言律令·霜】朝前方斩出一记半月寒魄刀芒，对大范围敌群高额爆发并强力凝滞 3 秒。',
+      attr:'超大扇形斩击面，专克前方涌来的高速突进艇与孢子潮。',
+      rBase:132, rPer:2.5, rCap:310 },
+    { id:'verse_volt_cage', label:'紫电锁天枢', isVerse:true, element:'volt', base:18,
+      desc:'【五言律令·雷】在敌群核心展开一座 3.2 秒持续紫电天枢雷阵，周期性麻痹电击。',
+      attr:'脱手阵地型雷场，自动不断给周围怪重新挂上「雷印」激活反应。',
+      rBase:78, rPer:1.6, rCap:200 },
+    { id:'verse_ember_halo', label:'赤焰踏风行', isVerse:true, element:'ember', base:17,
+      desc:'【五言律令·烬】喷射赤焰推进环击退近敌，同时令本船获得 1.5 秒 +25% 巡航加速。',
+      attr:'跑打一体诗句，放技能的同时加速拉扯风筝并留火印。',
+      rBase:94, rPer:2.0, rCap:250 },
   ];
 
   const BIOMES = [
@@ -228,6 +274,12 @@
       desc:'立即获得 +32 偏导护盾与 1.2s 无敌屏障，并弹开贴脸敌群。' },
     { id:'ember_flask', name:'星尘焚焰瓶', element:'ember', cd:11, color:'#FF9A62',
       desc:'投掷星火爆弹并吸附全图 550px 内的全部掉落星尘与部件。' },
+    { id:'tide_mirror', name:'沧溟镜像仪', element:'tide', cd:15, color:'#66DFB8',
+      desc:'牵引 300px 内所有敌人向中心聚拢并减速，同时回复 +18 耐久与 +16 护盾。' },
+    { id:'astral_prism', name:'太曜棱镜阵', element:'astral', cd:13, color:'#FFD678',
+      desc:'向八方射出 8 道高穿透太曜光枪，并立即刷新「跃迁」冷却时间。' },
+    { id:'reaction_core', name:'五行触媒芯', element:'ember', cd:14, color:'#FFAE8C',
+      desc:'催化 340px 内所有携带元素印记的敌人直接爆发强力跨元素连环共鸣！' },
   ];
 
   /* 闯关模式章节定义 */
@@ -268,15 +320,16 @@
     partFullCrystal: 8, healFullCrystal: 3,
     spawnEdgeMin: 45, spawnEdgeVar: 110,
     bossSpdCap: 1.5, archerInitCdMin: 0.6, archerInitCdMax: 1.8,
-    shopPartCount: 4, shopFrameTier: 2, shopStatTier: 1,
+    shopPartCount: 5, shopFrameTier: 2, shopStatTier: 1,
     priceTimeRate: 0.0018, refreshRate: 0.12,
     refreshBase: 8, refreshStep: 6,
     startCrystals: 14,
     rewardHeal: 35, rewardShield: 15, shopHeal: 40, shopShield: 12,
     rewardCrystal: 32, statMaxLv: 8,
     statHp: 14, statSpeed: 12, statDmg: 2, statRate: 0.025, statRateMin: 0.16,
+    statCharge: 0.10, statPickup: 32,
     slotCapBase: 8, slotCapMax: Infinity,
-    spill: { frame:22, part:12, heal:10, stat:16, healFull:10, slotCap:24 },
+    spill: { frame:22, part:12, heal:10, stat:16, healFull:10, slotCap:24, forge:24, pack:28 },
   };
 
   const CFG = {

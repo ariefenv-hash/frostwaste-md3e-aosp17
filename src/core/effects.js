@@ -60,6 +60,7 @@
     }
 
     const stageMult = (game.stageMod && game.stageMod.chargeMul) ? game.stageMod.chargeMul : 1;
+    const playerChargeMult = 1 + ((p && p.chargeBonus) || 0);
 
     for (const f of game.frames) {
       const c = f.cache;
@@ -70,7 +71,7 @@
           : 0;
         const elemBonus = (game.stageMod && game.stageMod.frostVoltBoost && (c.elements.includes('frost') || c.elements.includes('volt')))
           ? 0.15 : 0;
-        f.clock += dt * (1 + craneBonus + elemBonus) * stageMult;
+        f.clock += dt * (1 + craneBonus + elemBonus) * stageMult * playerChargeMult;
         let guard = 0;
         while (f.clock >= c.threshold && guard++ < 8) {
           f.clock -= c.threshold;
@@ -286,6 +287,76 @@
         Ent.grantShield(game, E.shieldGain || 4);
         break;
       }
+      case 'verse_nova_star': {
+        const bolts = (E.shots || 6) + (modState.extraShots || 0);
+        const cands = game.enemies.filter(e => !e.dead).slice(0, bolts);
+        for (let i = 0; i < bolts; i++) {
+          const tgt = cands[i % Math.max(1, cands.length)];
+          const ang = tgt
+            ? Math.atan2(tgt.y - p.y, tgt.x - p.x) + (i >= cands.length ? (i - cands.length) * 0.15 : 0)
+            : Math.atan2(ay, ax) + (i / bolts) * Math.PI * 2;
+          Ent.bullet(game, p.x, p.y, Math.cos(ang), Math.sin(ang),
+            CFG.PLAYER.bulletSpeed * (E.speedMul || 1.25) * spdMul, rawPower * (E.per || 0.55),
+            {
+              pierce: (E.pierce || 2) + (modState.pierceBonus || 0),
+              r: 4.5, color: elemColor, rule: true,
+              element: dmgOpt.element,
+              rangeDamageBonus: modState.rangeDamageBonus || 0,
+              shieldLeech: dmgOpt.shieldLeech,
+              originX: p.x, originY: p.y,
+            });
+        }
+        break;
+      }
+      case 'verse_frost_blade': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        const aimAng = Math.atan2(ay, ax);
+        Ent.ring(game, p.x + Math.cos(aimAng) * R * 0.25, p.y + Math.sin(aimAng) * R * 0.25,
+          { r0:18, r1:R, life:0.38, color: elemColor, width:3.5 });
+        for (const e of game.enemies) {
+          if (e.dead) continue;
+          const dx = e.x - p.x, dy = e.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < R) {
+            const angDiff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - aimAng), Math.cos(Math.atan2(dy, dx) - aimAng)));
+            if (angDiff <= Math.PI * 0.62 || dist < 44) {
+              e.slow = Math.max(e.slow || 0, 3.0);
+              Ent.damageEnemy(game, e, rawPower * 1.05, dmgOpt);
+            }
+          }
+        }
+        break;
+      }
+      case 'verse_volt_cage': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        const tx = target ? target.x : p.x + ax * 110;
+        const ty = target ? target.y : p.y + ay * 110;
+        Ent.ring(game, tx, ty, { r0:10, r1:R, life:0.42, color: elemColor, width:2.5 });
+        if (game.zones && game.zones.length < 28) {
+          game.zones.push({ x:tx, y:ty, r:R, life:3.2, max:3.2, tick:0, dmg:rawPower * 0.45, element:dmgOpt.element || 'volt', color:elemColor });
+        }
+        for (const e of game.enemies) {
+          if (!e.dead && (e.x - tx) ** 2 + (e.y - ty) ** 2 < R * R) {
+            Ent.damageEnemy(game, e, rawPower * 0.72, dmgOpt);
+          }
+        }
+        break;
+      }
+      case 'verse_ember_halo': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        Ent.ring(game, p.x, p.y, { r0:10, r1:R, life:0.42, color: elemColor, width:3 });
+        p.hasteAmt = Math.min(0.9, Math.max(p.hasteAmt || 0, 0.25));
+        p.hasteT = Math.max(p.hasteT || 0, 1.5);
+        for (const e of game.enemies) {
+          const dx = e.x - p.x, dy = e.y - p.y, dist = Math.hypot(dx, dy) || 1;
+          if (dist < R) {
+            e.knockX += (dx / dist) * 115;
+            e.knockY += (dy / dist) * 115;
+            Ent.damageEnemy(game, e, rawPower * 0.92, dmgOpt);
+          }
+        }
+        break;
+      }
       default: break;
     }
     void f;
@@ -303,6 +374,11 @@
     Ent.fx(game, p.x, p.y, { vx:(Math.random()-0.5)*120, vy:(Math.random()-0.5)*120,
       life:0.3, r:2.4, color: elemColor });
 
+    // Idiom: 浴火重生 (segment heal)
+    if (M.healOnSeg && M.healOnSeg > 0) {
+      p.hp = Math.min(p.hpMax, p.hp + M.healOnSeg);
+    }
+
     // Idiom: 一气呵成 (per segment ramp)
     if (M.rampPerSeg && segIdx > 1) {
       P *= 1 + (segIdx - 1) * M.rampPerSeg;
@@ -318,6 +394,7 @@
       P *= M.finisherMul;
       modLocal.pierceBonus = (modLocal.pierceBonus || 0) + 2;
       Ent.ring(game, p.x, p.y, { r0:10, r1:65, life:0.26, color:'#FFD678', width:2 });
+      emit(game, 'crit', { source: 'finisher', frame: f });
     }
 
     // Rotate through frame's stacked elements on multi-segment fire so single-frame combos react!
@@ -328,6 +405,7 @@
     const br = c.branch;
     let runPrimary = true;
     let triggerAlt = false;
+    let altScale = 0.78;
 
     if (br) {
       switch (br.id) {
@@ -370,6 +448,36 @@
             }
           }
           break;
+        case 'if_boss': {
+          const t = Ent.nearestEnemy(game, p.x, p.y);
+          if (t && (t.boss || t.hpMax >= 80)) {
+            P *= 1.65;
+            modLocal.pierceBonus = (modLocal.pierceBonus || 0) + 3;
+          } else {
+            modLocal.radiusBonus = (modLocal.radiusBonus || 0) + 0.35;
+          }
+          break;
+        }
+        case 'if_moving': {
+          const spdNow = Math.hypot(p.vx || 0, p.vy || 0);
+          if (spdNow > p.speed * 0.45 || p.dashT > 0) {
+            P *= 1.35;
+            modLocal.speedBonus = (modLocal.speedBonus || 0) + 0.40;
+          } else {
+            Ent.grantShield(game, 5);
+            if (c.altEffect) triggerAlt = true;
+          }
+          break;
+        }
+        case 'if_chain_alt':
+          if (c.altEffect) {
+            P *= 0.85;
+            altScale = 0.85;
+            triggerAlt = true;
+          } else {
+            P *= 1.25;
+          }
+          break;
         default: break;
       }
     } else if (isLast && c.altEffect) {
@@ -380,7 +488,7 @@
       execEffect(game, f, c.effect, P, modLocal, activeElem, elems);
     }
     if (triggerAlt && c.altEffect) {
-      execEffect(game, f, c.altEffect, P * 0.78, modLocal, elems[1] || activeElem, elems);
+      execEffect(game, f, c.altEffect, P * altScale, modLocal, elems[1] || activeElem, elems);
     }
 
     void Data;

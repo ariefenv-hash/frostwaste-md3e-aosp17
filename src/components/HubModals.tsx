@@ -522,7 +522,9 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
             {codexTab === 'grammar' && (
               <div className="flex flex-col gap-3">
                 <AospCard variant="tonal" className="p-3.5">
-                  <div className="text-[14px] font-semibold mb-2">逻辑分支门（IF-ELSE 动态路径）</div>
+                  <div className="text-[14px] font-semibold mb-2">
+                    逻辑分支门（IF-ELSE 动态路径 · {CFG.BRANCHES.length} 种）
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {CFG.BRANCHES.map((b: any) => (
                       <div key={b.id} className="p-2.5" style={{ borderRadius: '10px', backgroundColor: 'var(--md-sys-color-surface-container-high)' }}>
@@ -539,7 +541,9 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                 </AospCard>
 
                 <AospCard variant="filled" className="p-3.5">
-                  <div className="text-[14px] font-semibold mb-2">四字成语规则算子（支持同框多枚叠放）</div>
+                  <div className="text-[14px] font-semibold mb-2">
+                    四字成语规则算子（{CFG.MODS.filter((m: any) => m.isIdiom).length} 枚 · 同框可叠放）
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {CFG.MODS.filter((m: any) => m.isIdiom).map((m: any) => {
                       const el = m.element ? CFG.element(m.element) : null;
@@ -560,7 +564,9 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                 </AospCard>
 
                 <AospCard variant="filled" className="p-3.5">
-                  <div className="text-[14px] font-semibold mb-2">五言单句诗律令（高阶核心输出）</div>
+                  <div className="text-[14px] font-semibold mb-2">
+                    五言单句诗律令（{CFG.EFFECTS.filter((e: any) => e.isVerse).length} 首核心输出）
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {CFG.EFFECTS.filter((e: any) => e.isVerse).map((ef: any) => {
                       const el = CFG.element(ef.element);
@@ -570,7 +576,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                             <span className="font-display text-[14px] font-bold" style={{ color: el?.color }}>
                               {ef.label}
                             </span>
-                            {el && <span className="text-[11px]" style={{ color: el.color }}>{el.label} · 基础 {ef.base}</span>}
+                            {el && <span className="text-[11px] font-mono-code tabular-nums" style={{ color: el.color }}>{el.label} · 基础 {ef.base}</span>}
                           </div>
                           <div className="text-[11px] mt-1">{ef.desc}</div>
                           <div className="text-[11px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
@@ -579,6 +585,43 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                         </div>
                       );
                     })}
+                  </div>
+                </AospCard>
+
+                <AospCard variant="tonal" className="p-3.5">
+                  <div className="text-[14px] font-semibold mb-2">
+                    条件触发器与主动道具（{CFG.CONDS.length} 种触发 · {CFG.ITEMS.length} 件随身道具）
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+                    {CFG.CONDS.map((cd: any) => (
+                      <div key={cd.id} className="p-2.5" style={{ borderRadius: '10px', backgroundColor: 'var(--md-sys-color-surface-container-high)' }}>
+                        <div className="flex items-center justify-between text-[13px] font-semibold">
+                          <span style={{ color: 'var(--md-sys-color-primary)' }}>{cd.label}</span>
+                          <span className="font-mono-code text-[10px] tabular-nums" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                            基准 {cd.base}{cd.unit}
+                          </span>
+                        </div>
+                        <div className="text-[11px] mt-1">{cd.desc}</div>
+                        <div className="text-[11px] mt-0.5" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                          {cd.attr}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {CFG.ITEMS.map((it: any) => (
+                      <div key={it.id} className="p-2.5" style={{ borderRadius: '10px', backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}>
+                        <div className="flex items-center justify-between text-[13px] font-semibold">
+                          <span style={{ color: it.color }}>{it.name}</span>
+                          <span className="font-mono-code text-[10px] tabular-nums" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                            冷却 {it.cd}s
+                          </span>
+                        </div>
+                        <div className="text-[11px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                          {it.desc}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </AospCard>
               </div>

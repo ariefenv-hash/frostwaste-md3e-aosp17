@@ -53,11 +53,15 @@
       player: {
         x:p.x, y:p.y, hp:p.hp, hpMax:p.hpMax, shield:p.shield, speed:p.speed,
         fireInterval:p.fireInterval, bulletDmg:p.bulletDmg, dashCd:p.dashCd,
+        chargeBonus:p.chargeBonus || 0, pickupBonus:p.pickupBonus || 0,
         aimX:p.aimX, aimY:p.aimY, statLv:Object.assign({}, p.statLv),
       },
       inv: Data.serialize(G.frames, G.inv),
-      shop: G.shop.map(s => ({ kind:s.kind, label:s.label, desc:s.desc, price:s.price,
-        color:s.color, statKey:s.statKey, itemId:s.itemId, part:s.part, sold:!!s.sold })),
+      shop: G.shop.map(s => ({
+        kind:s.kind, kindLabel:s.kindLabel, label:s.label, desc:s.desc, price:s.price,
+        color:s.color, delta:s.delta, statKey:s.statKey, itemId:s.itemId,
+        part:s.part, packParts:s.packParts, sold:!!s.sold,
+      })),
     };
     if (FW.saveWriteLock && FW.saveWriteLock.active) return;
     try { localStorage.setItem(CFG.SAVE_KEY, JSON.stringify(snap)); } catch (e) {}
@@ -100,7 +104,11 @@
     const d = Data.deserialize(s.inv);
     G.inv = d.inv; G.frames = d.frames;
     G.player = Ent.makePlayer();
-    Object.assign(G.player, s.player || {});
+    const savedPlayer = s.player || {};
+    Object.assign(G.player, savedPlayer);
+    G.player.statLv = Object.assign({ hp:0, speed:0, dmg:0, rate:0, charge:0, pickup:0 }, savedPlayer.statLv || {});
+    G.player.chargeBonus = savedPlayer.chargeBonus || 0;
+    G.player.pickupBonus = savedPlayer.pickupBonus || 0;
     G.items = (s.items || []).map(it => {
       const def = CFG.itemDef(it.id);
       return def ? { def, cd: it.cd || 0 } : null;
@@ -232,8 +240,50 @@
         }
         break;
       }
+      case 'tide_mirror': {
+        Ent.ring(G, p.x, p.y, { r0:280, r1:24, life:0.50, color:d.color, width:3 });
+        for (const e of G.enemies) {
+          const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy) || 1;
+          if (dist < 300) {
+            e.x += (dx / dist) * Math.min(dist * 0.45, 70);
+            e.y += (dy / dist) * Math.min(dist * 0.45, 70);
+            e.slow = Math.max(e.slow || 0, 2.2);
+            Ent.damageEnemy(G, e, 18, { color: d.color, element: 'tide' });
+          }
+        }
+        p.hp = Math.min(p.hpMax, p.hp + 18);
+        Ent.grantShield(G, 16);
+        break;
+      }
+      case 'astral_prism': {
+        for (let k = 0; k < 8; k++) {
+          const ang = (k / 8) * Math.PI * 2;
+          Ent.bullet(G, p.x, p.y, Math.cos(ang), Math.sin(ang),
+            CFG.PLAYER.bulletSpeed * 1.35, 32,
+            { pierce: 4, r: 5.5, color: d.color, rule: true, element: 'astral', originX: p.x, originY: p.y });
+        }
+        p.dashCd = 0;
+        UI.toast('太曜棱镜齐射 · 跃迁冷却重置！', 'ok');
+        break;
+      }
+      case 'reaction_core': {
+        Ent.ring(G, p.x, p.y, { r0:14, r1:340, life:0.55, color:d.color, width:3 });
+        let triggered = 0;
+        for (const e of G.enemies) {
+          if (e.dead) continue;
+          if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 340 * 340) {
+            const catalyst = e.elem ? (e.elem === 'astral' ? 'ember' : 'astral') : 'ember';
+            e.reactCd = 0;
+            Ent.damageEnemy(G, e, 28, { color: d.color, element: catalyst });
+            triggered++;
+          }
+        }
+        UI.toast(`五行触媒爆发 · 引动 ${triggered} 个共鸣节点`, 'ok');
+        break;
+      }
       default: break;
     }
+    Effects.emit(G, 'item', { item: d });
     UI.pushLog('启用战术道具「' + d.name + '」', 'rule');
     UI.hud(G, true);
     return true;
@@ -297,31 +347,70 @@
   function buildShop() {
     const t = G.time, r = G.refreshCount;
     const items = [];
-    for (let i = 0; i < CFG.BALANCE.shopPartCount; i++) {
-      const p = Data.randomPart(G.rng, t);
+    const B = CFG.BALANCE;
+    const elemList = Object.keys(CFG.ELEMENTS);
+
+    // 5 rich part cards: guarantee 1 Poetic Verse + 1 Idiom/Branch + 3 varied parts
+    const versePart = Data.randomPart(G.rng, t, { kind: 'effect', isVerse: true });
+    const idiomOrBranch = G.rng.next() < 0.72
+      ? Data.randomPart(G.rng, t, { kind: 'mod', isIdiom: true })
+      : Data.randomPart(G.rng, t, { kind: 'branch' });
+    const partCards = [versePart, idiomOrBranch];
+    while (partCards.length < B.shopPartCount) {
+      partCards.push(Data.randomPart(G.rng, t));
+    }
+    for (const p of partCards) {
+      const el = Data.elementOfPart(p);
       items.push({
-        kind:'part', part:p, kindLabel:'部件 · ' + Data.kindLabel(p.kind),
-        label: Data.tierName(p) + '·' + Data.label(p),
+        kind:'part', part:p,
+        kindLabel: (p.kind === 'effect' && CFG.effect(p.id)?.isVerse ? '五言诗律' : p.kind === 'mod' && CFG.mod(p.id)?.isIdiom ? '四字成语' : '部件') + ' · ' + Data.kindLabel(p.kind),
+        label: Data.tierName(p) + '·' + Data.label(p) + (el ? ' [' + el.name + ']' : ''),
         desc: Data.desc(p) + ' — ' + Data.attrNote(p),
-        price: CFG.shopPrice('part', p.tier, t, r), color: Data.tierColor(p),
+        price: CFG.shopPrice('part', p.tier, t, r), color: el ? el.color : Data.tierColor(p),
       });
     }
-    const B = CFG.BALANCE;
+
+    // Element Synergy Dual Pack card
+    const synElemId = G.rng.pick(elemList);
+    const synElem = CFG.element(synElemId);
+    const synTier = RNG.clamp(RNG.pickWeighted(CFG.dropWeights(t), G.rng), 1, CFG.MAX_TIER);
+    const synMod = Data.randomPart(G.rng, t, { kind: 'mod', element: synElemId, tier: synTier });
+    const synEff = Data.randomPart(G.rng, t, { kind: 'effect', element: synElemId, tier: synTier });
+    items.push({
+      kind:'pack_synergy', packParts:[synMod, synEff],
+      kindLabel:'元素流派双卡组',
+      label: `${synElem.label}共鸣套組 (${Data.label(synMod)}+${Data.label(synEff)})`,
+      desc: `一次性收入「${Data.tierName(synMod)}·${Data.label(synMod)}」与「${Data.tierName(synEff)}·${Data.label(synEff)}」，立即成型的单元素反应核心。`,
+      price: Math.round(CFG.shopPrice('part', synTier, t, r) * 1.65),
+      color: synElem.color,
+    });
+
+    // Forge Tier-Up Card (upgrades an equipped part tier +1)
+    items.push({
+      kind:'forge_upgrade', kindLabel:'律令锻造', label:'在框部件升阶 +1',
+      desc:'立即使一条已装备的航律部件品质跃升 +1 阶（最高遗物）；若全满则转化为 ' + B.spill.forge + ' 星尘。',
+      price: CFG.shopPrice('stat', 2, t, r), color:'#FFD678',
+    });
+
     const curCap = G.frames[0] ? (G.frames[0].slotCap || B.slotCapBase) : B.slotCapBase;
     items.push({ kind:'slotCap', delta:1, kindLabel:'语法槽扩容', label:'单框块上限 +1',
       desc:'为全部航律框永久增加 +1 规则块槽位（当前 ' + curCap + ' 槽，无硬性上限），可自由叠放更多成语、逻辑分支与副效果。',
       price: CFG.shopPrice('slotCap', 1, t, r), color:'#7FE3F5' });
+
     items.push({ kind:'frame', kindLabel:'航律框', label:'新增一条规则',
       desc:'多一个同时运转的框（当前上限 ' + CFG.MAX_FRAMES + '）；已满自动转化为遗物部件。',
       price: CFG.shopPrice('frame', B.shopFrameTier, t, r), color:'#c1a5f2' });
+
     items.push({ kind:'heal', kindLabel:'补给', label:'回响药剂',
       desc:'恢复 ' + B.shopHeal + ' 生命并附加 ' + B.shopShield + ' 护盾；已满则转星尘。',
       price: CFG.shopPrice('heal', 0, t, r), color:'#8ce0a8' });
-    const keys = ['hp','speed','dmg','rate'];
+
+    const keys = ['hp','speed','dmg','rate','charge','pickup'];
     const key = G.rng.pick(keys);
     items.push({ kind:'stat', statKey:key, kindLabel:'属性铭刻', label: statLabel(key),
       desc:'永久提升角色本局基础属性（最多 ' + B.statMaxLv + ' 级，满级转星尘）。',
       price: CFG.shopPrice('stat', B.shopStatTier, t, r), color:'#f0b47a' });
+
     const itemDef = G.rng.pick(CFG.ITEMS);
     items.push({ kind:'item', itemId:itemDef.id, kindLabel:'战术道具', label:itemDef.name,
       desc:itemDef.desc, price: CFG.shopPrice('item', 0, t, r), color:itemDef.color });
@@ -342,9 +431,13 @@
   function statLabel(k) {
     const B = CFG.BALANCE;
     return ({
-      hp:'生命上限 +' + B.statHp, speed:'移动速度 +' + B.statSpeed,
-      dmg:'光子束伤害 +' + B.statDmg, rate:'射击间隔 -' + B.statRate + 's',
-    })[k];
+      hp:'生命上限 +' + B.statHp,
+      speed:'移动速度 +' + B.statSpeed,
+      dmg:'光子束伤害 +' + B.statDmg,
+      rate:'射击间隔 -' + B.statRate + 's',
+      charge:'规则充能速率 +' + Math.round(B.statCharge * 100) + '%',
+      pickup:'星尘拾取范围 +' + B.statPickup + 'px',
+    })[k] || k;
   }
 
   G.buy = function (i) {
@@ -354,7 +447,8 @@
     G.crystals -= it.price;
     it.sold = true;
     grant({
-      kind: it.kind, part: it.part, statKey: it.statKey, itemId: it.itemId,
+      kind: it.kind, delta: it.delta, part: it.part, packParts: it.packParts,
+      statKey: it.statKey, itemId: it.itemId,
       label: it.label, kindLabel: it.kindLabel, fromShop: it.kind === 'heal',
     }, '购买 ' + it.label);
     G.shop = G.shop.filter(x => !x.sold);
@@ -365,7 +459,19 @@
   /* ---------------- 奖励 ---------------- */
   function rewardPool(reason) {
     const isBoss = reason === 'boss';
-    const kinds = [isBoss ? 'slotCap2' : 'slotCap', 'frame', 'part', 'part', 'heal', 'stat', 'crystal'];
+    const kinds = [
+      isBoss ? 'slotCap_pack' : 'slotCap',
+      'pack_synergy',
+      'forge_upgrade',
+      'verse_card',
+      'idiom_card',
+      'frame',
+      'part',
+      'item',
+      'heal',
+      'stat',
+      'crystal',
+    ];
     const out = [];
     while (out.length < 3 && kinds.length) {
       const k = kinds.splice(G.rng.int(0, kinds.length - 1), 1)[0];
@@ -376,13 +482,59 @@
 
   function makeReward(kind) {
     const t = G.time;
-    const curCap = G.frames[0] ? (G.frames[0].slotCap || CFG.BALANCE.slotCapBase) : CFG.BALANCE.slotCapBase;
+    const B = CFG.BALANCE;
+    const curCap = G.frames[0] ? (G.frames[0].slotCap || B.slotCapBase) : B.slotCapBase;
     switch (kind) {
       case 'slotCap':
       case 'slotCap2': {
         const delta = kind === 'slotCap2' ? 2 : 1;
         return { kind:'slotCap', delta, kindLabel:'语法扩展', label:'全部航律框槽位 +' + delta, color:'#7FE3F5',
           desc:'拓展单框可同时装配的规则块容量（当前 ' + curCap + ' → ' + (curCap + delta) + ' 槽，理论无上限）！' };
+      }
+      case 'slotCap_pack': {
+        const bonusPart = Data.randomPart(G.rng, t, { kind: G.rng.next() < 0.6 ? 'mod' : 'branch', minTier: 2 });
+        return { kind:'slotCap_pack', delta:2, part:bonusPart, kindLabel:'星核秘典 · 扩容包',
+          label:'全部槽位 +2 ＆ ' + Data.tierName(bonusPart) + '·' + Data.label(bonusPart), color:'#7FE3F5',
+          desc:'全部航律框容量 +2 槽（无上限），同时获赠「' + Data.label(bonusPart) + '」：' + Data.desc(bonusPart) };
+      }
+      case 'pack_synergy': {
+        const elemId = G.rng.pick(Object.keys(CFG.ELEMENTS));
+        const elem = CFG.element(elemId);
+        const tier = RNG.clamp(RNG.pickWeighted(CFG.dropWeights(t), G.rng), 1, CFG.MAX_TIER);
+        const modP = Data.randomPart(G.rng, t, { kind: 'mod', element: elemId, tier });
+        const effP = Data.randomPart(G.rng, t, { kind: 'effect', element: elemId, tier });
+        return {
+          kind:'pack_synergy', packParts:[modP, effP], kindLabel:'元素共鸣双卡',
+          label: `${elem.label}双子：${Data.label(modP)} + ${Data.label(effP)}`,
+          color: elem.color,
+          desc: `一次收入「${Data.tierName(modP)}·${Data.label(modP)}」与「${Data.tierName(effP)}·${Data.label(effP)}」，加速跨元素反应循环。`,
+        };
+      }
+      case 'forge_upgrade':
+        return { kind:'forge_upgrade', kindLabel:'律令锻造', label:'在框部件锻造升阶 +1', color:'#FFD678',
+          desc:'精选当前已装配的一枚低于遗物阶的语法部件直接升阶 +1，显著强化整条规则共鸣系数！' };
+      case 'verse_card': {
+        const vp = Data.randomPart(G.rng, t, { kind:'effect', isVerse:true, minTier: 1 });
+        const el = Data.elementOfPart(vp);
+        return { kind:'part', part:vp, kindLabel:'五言诗律',
+          label: Data.tierName(vp) + '·' + Data.label(vp),
+          color: el ? el.color : Data.tierColor(vp),
+          desc: Data.desc(vp) + ' — ' + Data.attrNote(vp) };
+      }
+      case 'idiom_card': {
+        const ip = G.rng.next() < 0.7
+          ? Data.randomPart(G.rng, t, { kind:'mod', isIdiom:true, minTier: 1 })
+          : Data.randomPart(G.rng, t, { kind:'branch', minTier: 1 });
+        const el = Data.elementOfPart(ip);
+        return { kind:'part', part:ip, kindLabel: ip.kind === 'branch' ? '逻辑分支门' : '四字成语算子',
+          label: Data.tierName(ip) + '·' + Data.label(ip),
+          color: el ? el.color : Data.tierColor(ip),
+          desc: Data.desc(ip) + ' — ' + Data.attrNote(ip) };
+      }
+      case 'item': {
+        const itemDef = G.rng.pick(CFG.ITEMS);
+        return { kind:'item', itemId:itemDef.id, kindLabel:'战术道具', label:itemDef.name,
+          color:itemDef.color, desc:itemDef.desc };
       }
       case 'frame':
         return { kind, kindLabel:'新航律框', label:'第 ' + (G.frames.length+1) + ' 条规则', color:'#c1a5f2',
@@ -395,15 +547,15 @@
           color: Data.tierColor(p), desc: Data.desc(p) + ' — ' + Data.attrNote(p) };
       }
       case 'heal':
-        return { kind, kindLabel:'补给', label:'回响修复 +' + CFG.BALANCE.rewardHeal, color:'#8ce0a8',
-          desc:'恢复 ' + CFG.BALANCE.rewardHeal + ' 生命与 ' + CFG.BALANCE.rewardShield + ' 护盾；已满自动转星尘' };
+        return { kind, kindLabel:'补给', label:'回响修复 +' + B.rewardHeal, color:'#8ce0a8',
+          desc:'恢复 ' + B.rewardHeal + ' 生命与 ' + B.rewardShield + ' 护盾；已满自动转星尘' };
       case 'stat': {
-        const key = G.rng.pick(['hp','speed','dmg','rate']);
+        const key = G.rng.pick(['hp','speed','dmg','rate','charge','pickup']);
         return { kind, kindLabel:'属性铭刻', statKey:key, label:statLabel(key), color:'#f0b47a',
-          desc:'提升角色本局基础战斗属性' };
+          desc:'提升角色本局基础战斗属性（支持充能效率与拾取范围）' };
       }
       default:
-        return { kind:'crystal', kindLabel:'星尘', label:'+' + CFG.BALANCE.rewardCrystal + ' 星尘晶',
+        return { kind:'crystal', kindLabel:'星尘', label:'+' + B.rewardCrystal + ' 星尘晶',
           color:'#f0b47a', desc:'可直接用于补给站购买成语、五言诗与槽位扩容' };
     }
   }
@@ -434,6 +586,57 @@
         const newCap = G.frames[0] ? G.frames[0].slotCap : B.slotCapBase;
         UI.toast('语法扩容 · 全部航律框 +' + delta + ' 槽 (当前 ' + newCap + ' 槽)', 'ok');
         UI.pushLog(why + '：航律框容量已拓至 ' + newCap + ' 槽（无上限）', 'ok');
+        Audio.play('reward');
+        break;
+      }
+      case 'slotCap_pack': {
+        const delta = o.delta || 2;
+        Data.addSlotCap(G.frames, G.inv, delta);
+        const newCap = G.frames[0] ? G.frames[0].slotCap : B.slotCapBase;
+        const bp = o.part || Data.randomPart(G.rng, G.time, { kind: 'mod', isIdiom: true, minTier: 2 });
+        const added = Data.addPart(G.inv, bp);
+        if (!added) G.crystals += B.spill.part;
+        UI.toast('扩容 +' + delta + ' 槽 ＆ 获赠 ' + Data.label(bp), 'ok');
+        UI.pushLog(why + '：容拓至 ' + newCap + ' 槽，并获赠「' + Data.label(bp) + '」', 'ok');
+        Audio.play('reward');
+        break;
+      }
+      case 'pack_synergy': {
+        const parts = o.packParts || [];
+        let addedCnt = 0, spillCnt = 0;
+        for (const p of parts) {
+          if (Data.addPart(G.inv, p)) addedCnt++;
+          else spillCnt++;
+        }
+        if (spillCnt > 0) {
+          G.crystals += Math.round((B.spill.pack / 2) * spillCnt);
+        }
+        UI.toast(`收入元素双子套件（入库 ${addedCnt} 件）`, 'ok');
+        UI.pushLog(why + '：获得元素协同组合 ' + parts.map(Data.label).join(' + '), 'part');
+        Audio.play('reward');
+        break;
+      }
+      case 'forge_upgrade': {
+        const candidates = [];
+        for (const f of G.frames) {
+          const uids = [f.c, f.branch, ...(f.mods || []), f.e, f.altE, f.n].filter(Boolean);
+          for (const u of uids) {
+            const p = Data.byUid(G.inv, u);
+            if (p && p.tier < CFG.MAX_TIER) candidates.push(p);
+          }
+        }
+        if (candidates.length) {
+          candidates.sort((a, b) => a.tier - b.tier);
+          const pick = G.rng.pick(candidates.slice(0, Math.max(1, Math.ceil(candidates.length / 2))));
+          pick.tier = Math.min(CFG.MAX_TIER, pick.tier + 1);
+          Data.recalcAll(G.frames, G.inv);
+          UI.toast(`锻造升阶 · 「${Data.label(pick)}」跃升至 ${Data.tierName(pick)}！`, 'ok');
+          UI.pushLog(why + `：${Data.label(pick)} 升阶为 ${Data.tierName(pick)}`, 'ok');
+        } else {
+          G.crystals += B.spill.forge;
+          G.lastConversion = '在框部件均达遗物阶 → 转化为 +' + B.spill.forge + ' 星尘晶';
+          UI.toast(G.lastConversion, 'swap');
+        }
         Audio.play('reward');
         break;
       }
@@ -496,7 +699,7 @@
         break;
       }
       case 'stat': {
-        const k = o.statKey || G.rng.pick(['hp','speed','dmg','rate']);
+        const k = o.statKey || G.rng.pick(['hp','speed','dmg','rate','charge','pickup']);
         if ((P.statLv[k] || 0) >= B.statMaxLv) {
           G.crystals += B.spill.stat;
           G.lastConversion = statLabel(k) + ' 已满级 → 转化为 +' + B.spill.stat + ' 星尘晶';
@@ -507,6 +710,8 @@
           if (k === 'speed') P.speed += B.statSpeed;
           if (k === 'dmg') P.bulletDmg += B.statDmg;
           if (k === 'rate') P.fireInterval = Math.max(B.statRateMin, P.fireInterval - B.statRate);
+          if (k === 'charge') P.chargeBonus = (P.chargeBonus || 0) + B.statCharge;
+          if (k === 'pickup') P.pickupBonus = (P.pickupBonus || 0) + B.statPickup;
           UI.toast('铭刻生效 · ' + statLabel(k), 'ok');
         }
         break;

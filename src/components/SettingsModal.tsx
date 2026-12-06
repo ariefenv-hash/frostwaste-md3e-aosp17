@@ -32,10 +32,9 @@ import {
   useAospTheme,
 } from '../aosp';
 
-
 /* AOSP17 ColorProviderUtil.getLight/DarkThreeColorPreview：c0==c1（前两项同源），
    c2/c3 由同一 HCT 种子派生。fallback 也必须走真源，不得写死自造色值。 */
-function aospPreviewFallback(seed, FW) {
+function aospPreviewFallback(seed: any, FW: any): [string, string, string, string] {
   const s = seed || '#00838F';
   const H = FW && FW.HCT;
   if (!H) return [s, s, s, s];

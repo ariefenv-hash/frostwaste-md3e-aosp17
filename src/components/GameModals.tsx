@@ -94,7 +94,7 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
               <span className="font-semibold" style={{ color: 'var(--md-sys-color-primary)' }}>
                 1. 多块语法框
               </span>{' '}
-              · 单框可自由组入「条件 + 逻辑分支 + 多枚成语/元素 + 主/副五言诗效果 + 段数」，槽位上限最高扩至 8 格。
+              · 单框可自由组入「条件 + 逻辑分支 + 多枚成语/元素 + 主/副五言诗效果 + 段数」，初始 8 格且局内升级可无限扩容。
             </div>
             <div>
               <span className="font-semibold" style={{ color: 'var(--md-sys-color-primary)' }}>

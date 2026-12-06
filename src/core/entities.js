@@ -19,7 +19,8 @@
       speed: P.speed, fireInterval: P.fireInterval, bulletDmg: P.bulletDmg, bulletSpeed: P.bulletSpeed,
       dashT: 0, dashCd: 0, iframe: 0, dashX: 1, dashY: 0,
       hasteT: 0, hasteAmt: 0, fireAcc: 0, aimX: 1, aimY: 0,
-      statLv: { hp:0, speed:0, dmg:0, rate:0 },
+      statLv: { hp:0, speed:0, dmg:0, rate:0, charge:0, pickup:0 },
+      chargeBonus: 0, pickupBonus: 0, moveDistAcc: 0,
       trail: [],
     };
   }
@@ -236,7 +237,10 @@
     opt = opt || {};
     let finalDmg = dmg;
     if (e.fragileT > 0) finalDmg *= 1.30;
-    if (opt.element === 'astral' && game.rng.next() < 0.22) finalDmg *= 1.55;
+    if (opt.element === 'astral' && game.rng.next() < 0.22) {
+      finalDmg *= 1.55;
+      Effects.emit(game, 'crit', { enemy: e });
+    }
     e.hp -= finalDmg;
     e.hitFlash = 0.20;
     if (opt.shieldLeech > 0) grantShield(game, Math.min(8, finalDmg * opt.shieldLeech));
@@ -340,7 +344,13 @@
       if (m > 1) { mx /= m; my /= m; }
       p.vx = mx * p.speed * haste; p.vy = my * p.speed * haste;
     }
+    const prevX = p.x, prevY = p.y;
     p.x += p.vx * dt; p.y += p.vy * dt;
+    p.moveDistAcc = (p.moveDistAcc || 0) + Math.hypot(p.x - prevX, p.y - prevY);
+    while (p.moveDistAcc >= 55) {
+      p.moveDistAcc -= 55;
+      Effects.emit(game, 'move', {});
+    }
     if (!FW.reduced && (Math.abs(p.vx) + Math.abs(p.vy)) > 40) {
       p.trail.push({ x:p.x, y:p.y, life:0.24, max:0.24 });
       if (p.trail.length > 14) p.trail.shift();
@@ -503,6 +513,7 @@
           z.tick -= 0.45;
           for (const e of game.enemies) {
             if (!e.dead && (e.x - z.x) ** 2 + (e.y - z.y) ** 2 < z.r * z.r) {
+              if (z.element === 'volt') e.stunT = Math.max(e.stunT || 0, 0.28);
               damageEnemy(game, e, z.dmg, { color: z.color || '#FF9A62', element: z.element || 'ember' });
             }
           }
@@ -527,14 +538,15 @@
     game.mines = game.mines.filter(m => !m.done);
 
     /* ---- 掉落吸附与拾取 ---- */
+    const pickupR = CFG.PLAYER.pickupR + (p.pickupBonus || 0);
     for (const d of game.drops) {
       d.t += dt; d.life -= dt;
       const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy) || 1;
-      if (dist < CFG.PLAYER.pickupR * 2.4) {
+      if (dist < pickupR * 2.4) {
         const pull = 150 * dt / Math.max(0.4, dist / 60);
         d.x += dx / dist * pull * 3; d.y += dy / dist * pull * 3;
       }
-      if (dist < CFG.PLAYER.pickupR) {
+      if (dist < pickupR) {
         d.life = 0;
         if (d.kind === 'crystal') { game.crystals += d.value; Audio.play('pickup'); }
         else if (d.kind === 'heal') {

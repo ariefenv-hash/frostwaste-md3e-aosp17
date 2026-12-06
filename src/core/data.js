@@ -19,17 +19,28 @@
 
   function randomPart(rng, t, opt) {
     opt = opt || {};
-    const kind = opt.kind || RNG.pickWeighted([0.20, 0.14, 0.28, 0.24, 0.14], rng) === 0
-      ? 'cond'
-      : (['cond','branch','mod','effect','count'][RNG.pickWeighted([0.20, 0.14, 0.28, 0.24, 0.14], rng)]);
+    const kinds = ['cond','branch','mod','effect','count'];
+    const kind = opt.kind || kinds[RNG.pickWeighted([0.20, 0.15, 0.29, 0.24, 0.12], rng)];
     let tier = RNG.pickWeighted(CFG.dropWeights(t), rng);
     if (opt.minTier) tier = Math.max(tier, opt.minTier);
     if (opt.tier !== undefined) tier = opt.tier;
     tier = RNG.clamp(tier, 0, CFG.MAX_TIER);
     if (kind === 'cond')   return makePart('cond',   rng.pick(CFG.CONDS).id, tier);
     if (kind === 'branch') return makePart('branch', rng.pick(CFG.BRANCHES).id, tier);
-    if (kind === 'mod')    return makePart('mod',    rng.pick(CFG.MODS).id, tier);
-    if (kind === 'effect') return makePart('effect', rng.pick(CFG.EFFECTS).id, tier);
+    if (kind === 'mod') {
+      let pool = CFG.MODS;
+      if (opt.isIdiom !== undefined) pool = pool.filter(m => !!m.isIdiom === !!opt.isIdiom);
+      if (opt.element) pool = pool.filter(m => m.element === opt.element);
+      if (!pool.length) pool = CFG.MODS;
+      return makePart('mod', rng.pick(pool).id, tier);
+    }
+    if (kind === 'effect') {
+      let pool = CFG.EFFECTS;
+      if (opt.isVerse !== undefined) pool = pool.filter(e => !!e.isVerse === !!opt.isVerse);
+      if (opt.element) pool = pool.filter(e => e.element === opt.element);
+      if (!pool.length) pool = CFG.EFFECTS;
+      return makePart('effect', rng.pick(pool).id, tier);
+    }
     return makePart('count', 'count', tier, rng.pick(CFG.COUNT_BASES));
   }
 
@@ -153,6 +164,7 @@
     let lowHpBoost = 0;
     let finisherMul = 1;
     let shieldLeech = 0;
+    let healOnSeg = 0;
     let nearSpeedup = 0;
     let rampPerSeg = 0;
     let rangeDamageBonus = 0;
@@ -178,6 +190,7 @@
       if (md.lowHpBoost) lowHpBoost = Math.max(lowHpBoost, md.lowHpBoost * (0.85 + 0.15 * mq));
       if (md.finisherMul) finisherMul = Math.max(finisherMul, md.finisherMul);
       if (md.shieldLeech) shieldLeech += md.shieldLeech;
+      if (md.healOnSeg) healOnSeg += md.healOnSeg;
       if (md.nearSpeedup) nearSpeedup += md.nearSpeedup;
       if (md.rampPerSeg) rampPerSeg += md.rampPerSeg;
       if (md.rangeDamageBonus) rangeDamageBonus += md.rangeDamageBonus;
@@ -229,7 +242,7 @@
       mods: modDefs,
       elements: elems,
       primaryElement,
-      modifiers: { speedBonus, radiusBonus, pierceBonus, extraShots, lowHpBoost, finisherMul, shieldLeech, nearSpeedup, rampPerSeg, rangeDamageBonus },
+      modifiers: { speedBonus, radiusBonus, pierceBonus, extraShots, lowHpBoost, finisherMul, shieldLeech, healOnSeg, nearSpeedup, rampPerSeg, rangeDamageBonus },
       used: usedSlots(frame),
       cap: frame.slotCap || defaultSlotCap(),
       text: partsSummary,

@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Layers,
   ShoppingBag,
@@ -11,6 +12,7 @@ import {
   SlidersHorizontal,
   Search,
   Eraser,
+  ArrowDownToLine,
 } from 'lucide-react';
 import {
   AospButton,
@@ -24,10 +26,9 @@ import {
   useAospTheme,
 } from '../aosp';
 
-
 /* AOSP17 ColorProviderUtil.getLight/DarkThreeColorPreview：c0==c1（前两项同源），
    c2/c3 由同一 HCT 种子派生。fallback 也必须走真源，不得写死自造色值。 */
-function aospPreviewFallback(seed, FW) {
+function aospPreviewFallback(seed: any, FW: any): [string, string, string, string] {
   const s = seed || '#00838F';
   const H = FW && FW.HCT;
   if (!H) return [s, s, s, s];
@@ -44,6 +45,12 @@ function aospPreviewFallback(seed, FW) {
 export interface RuleAssemblerProps {
   snapshot: any;
 }
+
+type DropHoverTarget = {
+  frameId: number;
+  slot: string;
+  modIndex?: number;
+};
 
 export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
   const { sel, tab, game } = snapshot;
@@ -63,10 +70,19 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
     uid: string;
     label: string;
     kind: string;
+    color: string;
     x: number;
     y: number;
   } | null>(null);
-  const dragRef = useRef<{ uid: string; label: string; kind: string } | null>(null);
+  const [hoverTarget, setHoverTarget] = useState<DropHoverTarget | null>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
 
   const frames = game?.frames || [];
   const inv = game?.inv || { parts: [], map: new Map() };
@@ -115,56 +131,118 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
           ? '装配/替换副效果'
           : `装配/替换「${Data.kindLabel(wantKind)}」`;
 
-  const startDrag = (e: React.PointerEvent, p: any) => {
+  const findDropTargetAt = (x: number, y: number, partKind: string): DropHoverTarget | null => {
+    const els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
+    for (const node of els) {
+      const targetEl = (node as HTMLElement)?.closest?.('[data-drop-frame]') as HTMLElement | null;
+      if (!targetEl) continue;
+      const fid = Number(targetEl.dataset.dropFrame);
+      const sk = targetEl.dataset.dropSlot || 'c';
+      if (Data.slotWantsKind(sk) !== partKind) continue;
+      const midx =
+        targetEl.dataset.dropMod !== undefined && targetEl.dataset.dropMod !== ''
+          ? Number(targetEl.dataset.dropMod)
+          : undefined;
+      return { frameId: fid, slot: sk, modIndex: midx };
+    }
+    return null;
+  };
+
+  const startDrag = (e: React.PointerEvent<HTMLElement>, p: any) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
     e.stopPropagation();
+    dragCleanupRef.current?.();
+
+    const gripEl = e.currentTarget;
+    const pointerId = e.pointerId;
+    try {
+      gripEl.setPointerCapture(pointerId);
+    } catch (_) {}
+
+    const label = Data.label(p);
+    const partColor = Data.elementOfPart(p)?.color || Data.tierColor(p);
     const startX = e.clientX;
     const startY = e.clientY;
-    let active = false;
+    let active = e.pointerType === 'touch';
+
+    const activate = (cx: number, cy: number) => {
+      active = true;
+      document.body.classList.add('dragging-part');
+      document.body.style.userSelect = 'none';
+      document.body.style.touchAction = 'none';
+      setDragState({ uid: p.uid, label, kind: p.kind, color: partColor, x: cx, y: cy });
+      setHoverTarget(findDropTargetAt(cx, cy, p.kind));
+    };
+
+    if (active) {
+      activate(startX, startY);
+    }
 
     const onMove = (ev: PointerEvent) => {
-      if (!active && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 7) {
-        active = true;
-        dragRef.current = { uid: p.uid, label: Data.label(p), kind: p.kind };
-        document.body.classList.add('dragging-part');
+      if (ev.pointerId !== pointerId) return;
+      if (ev.cancelable) ev.preventDefault();
+      if (!active && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) {
+        activate(ev.clientX, ev.clientY);
+        return;
       }
       if (active) {
-        setDragState({
-          uid: p.uid,
-          label: Data.label(p),
-          kind: p.kind,
-          x: ev.clientX,
-          y: ev.clientY,
-        });
+        setDragState({ uid: p.uid, label, kind: p.kind, color: partColor, x: ev.clientX, y: ev.clientY });
+        setHoverTarget(findDropTargetAt(ev.clientX, ev.clientY, p.kind));
       }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      gripEl.removeEventListener('lostpointercapture', onCancel);
+      try {
+        if (gripEl.hasPointerCapture?.(pointerId)) gripEl.releasePointerCapture(pointerId);
+      } catch (_) {}
+      document.body.classList.remove('dragging-part');
+      document.body.style.userSelect = '';
+      document.body.style.touchAction = '';
+      setHoverTarget(null);
+      setDragState(null);
+      dragCleanupRef.current = null;
     };
 
     const onUp = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      document.body.classList.remove('dragging-part');
-      if (active && dragRef.current) {
-        const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
-        const dropTarget = el?.closest?.('[data-drop-frame]') as HTMLElement | null;
-        if (dropTarget) {
-          const fid = Number(dropTarget.dataset.dropFrame);
-          const sk = dropTarget.dataset.dropSlot || 'c';
-          const midx =
-            dropTarget.dataset.dropMod !== undefined && dropTarget.dataset.dropMod !== ''
-              ? Number(dropTarget.dataset.dropMod)
-              : undefined;
-          UI.dragAssign(dragRef.current.uid, fid, sk, midx);
-        }
+      if (ev.pointerId !== pointerId) return;
+      const drop = active ? findDropTargetAt(ev.clientX, ev.clientY, p.kind) : null;
+      cleanup();
+      if (drop) {
+        UI.dragAssign(p.uid, drop.frameId, drop.slot, drop.modIndex);
       }
-      dragRef.current = null;
-      setDragState(null);
     };
 
-    window.addEventListener('pointermove', onMove);
+    const onCancel = (ev: Event) => {
+      if ('pointerId' in ev && (ev as PointerEvent).pointerId !== pointerId) return;
+      cleanup();
+    };
+
+    dragCleanupRef.current = cleanup;
+    window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    gripEl.addEventListener('lostpointercapture', onCancel);
   };
+
+  const quickDropTargets = dragState
+    ? frames.flatMap((f: any) => {
+        if (dragState.kind === 'cond') return [{ frameId: f.id, slot: 'c', label: `框#${f.id + 1} 条件` }];
+        if (dragState.kind === 'branch') return [{ frameId: f.id, slot: 'branch', label: `框#${f.id + 1} 分支` }];
+        if (dragState.kind === 'mod') return [{ frameId: f.id, slot: 'mod', label: `框#${f.id + 1} 加装算子` }];
+        if (dragState.kind === 'effect') {
+          return [
+            { frameId: f.id, slot: 'e', label: `框#${f.id + 1} 主效` },
+            { frameId: f.id, slot: 'altE', label: `框#${f.id + 1} 副效` },
+          ];
+        }
+        return [{ frameId: f.id, slot: 'n', label: `框#${f.id + 1} 连段` }];
+      })
+    : [];
 
   return (
     <div>
@@ -214,6 +292,12 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
                   isActiveFrame &&
                   sel.slot === slotKey &&
                   (slotKey !== 'mod' || sel.modIndex === modIdx);
+                const isHoverDrop =
+                  Boolean(dragState) &&
+                  hoverTarget?.frameId === f.id &&
+                  hoverTarget?.slot === slotKey &&
+                  (slotKey !== 'mod' || hoverTarget?.modIndex === modIdx);
+                const isCompat = Boolean(dragState) && Data.slotWantsKind(slotKey) === dragState?.kind;
                 return (
                   <span
                     key={`${slotKey}-${modIdx ?? 'main'}`}
@@ -228,19 +312,28 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
                       className="aosp-ripple inline-flex items-center gap-1 px-2.5 py-1 text-[12px] sm:text-[13px] font-medium cursor-pointer transition-all whitespace-nowrap"
                       style={{
                         borderRadius: 'calc(10px * var(--m3e-shape-scale, 1))',
-                        backgroundColor: isSel
-                          ? 'var(--md-sys-color-primary)'
-                          : 'var(--md-sys-color-surface-container-highest)',
-                        color: isSel
-                          ? 'var(--m3e-on-filled, var(--md-sys-color-on-primary))'
-                          : 'var(--md-sys-color-on-surface)',
-                        border: isSel
-                          ? '1.5px solid var(--md-sys-color-primary)'
-                          : '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent)',
+                        transform: isHoverDrop ? 'scale(1.06)' : undefined,
+                        backgroundColor: isHoverDrop
+                          ? 'var(--md-sys-color-tertiary)'
+                          : isSel
+                            ? 'var(--md-sys-color-primary)'
+                            : 'var(--md-sys-color-surface-container-highest)',
+                        color: isHoverDrop
+                          ? 'var(--md-sys-color-on-tertiary, var(--m3e-on-filled, #fff))'
+                          : isSel
+                            ? 'var(--m3e-on-filled, var(--md-sys-color-on-primary))'
+                            : 'var(--md-sys-color-on-surface)',
+                        border: isHoverDrop
+                          ? '2px solid var(--md-sys-color-tertiary)'
+                          : isCompat
+                            ? '1.5px dashed var(--md-sys-color-primary)'
+                            : isSel
+                              ? '1.5px solid var(--md-sys-color-primary)'
+                              : '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent)',
                       }}
                     >
                       <span>{text}</span>
-                      {subLabel && !isSel && (
+                      {subLabel && !isSel && !isHoverDrop && (
                         <span className="text-[10px]" style={{ color: subColor }}>
                           ·{subLabel}
                         </span>
@@ -312,11 +405,25 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
                             data-drop-frame={f.id}
                             data-drop-slot="branch"
                             onClick={() => UI.setSlot(f.id, 'branch')}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] cursor-pointer whitespace-nowrap transition-transform"
                             style={{
                               borderRadius: 'calc(8px * var(--m3e-shape-scale, 1))',
-                              border: '1px dashed var(--md-sys-color-outline)',
-                              color: 'var(--md-sys-color-on-surface-variant)',
+                              transform:
+                                hoverTarget?.frameId === f.id && hoverTarget?.slot === 'branch'
+                                  ? 'scale(1.06)'
+                                  : undefined,
+                              backgroundColor:
+                                hoverTarget?.frameId === f.id && hoverTarget?.slot === 'branch'
+                                  ? 'var(--md-sys-color-tertiary-container)'
+                                  : undefined,
+                              border:
+                                dragState?.kind === 'branch'
+                                  ? '1.5px dashed var(--md-sys-color-primary)'
+                                  : '1px dashed var(--md-sys-color-outline)',
+                              color:
+                                dragState?.kind === 'branch'
+                                  ? 'var(--md-sys-color-primary)'
+                                  : 'var(--md-sys-color-on-surface-variant)',
                             }}
                           >
                             <Plus size={11} />
@@ -343,9 +450,17 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
                         data-drop-frame={f.id}
                         data-drop-slot="mod"
                         onClick={() => UI.setSlot(f.id, 'mod', undefined)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] cursor-pointer whitespace-nowrap transition-transform"
                         style={{
                           borderRadius: 'calc(8px * var(--m3e-shape-scale, 1))',
+                          transform:
+                            hoverTarget?.frameId === f.id && hoverTarget?.slot === 'mod' && hoverTarget?.modIndex === undefined
+                              ? 'scale(1.06)'
+                              : undefined,
+                          backgroundColor:
+                            hoverTarget?.frameId === f.id && hoverTarget?.slot === 'mod' && hoverTarget?.modIndex === undefined
+                              ? 'var(--md-sys-color-tertiary-container)'
+                              : undefined,
                           border: '1px dashed var(--md-sys-color-primary)',
                           color: 'var(--md-sys-color-primary)',
                         }}
@@ -366,11 +481,25 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
                             data-drop-frame={f.id}
                             data-drop-slot="altE"
                             onClick={() => UI.setSlot(f.id, 'altE')}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] cursor-pointer whitespace-nowrap transition-transform"
                             style={{
                               borderRadius: 'calc(8px * var(--m3e-shape-scale, 1))',
-                              border: '1px dashed var(--md-sys-color-outline)',
-                              color: 'var(--md-sys-color-on-surface-variant)',
+                              transform:
+                                hoverTarget?.frameId === f.id && hoverTarget?.slot === 'altE'
+                                  ? 'scale(1.06)'
+                                  : undefined,
+                              backgroundColor:
+                                hoverTarget?.frameId === f.id && hoverTarget?.slot === 'altE'
+                                  ? 'var(--md-sys-color-tertiary-container)'
+                                  : undefined,
+                              border:
+                                dragState?.kind === 'effect'
+                                  ? '1.5px dashed var(--md-sys-color-primary)'
+                                  : '1px dashed var(--md-sys-color-outline)',
+                              color:
+                                dragState?.kind === 'effect'
+                                  ? 'var(--md-sys-color-primary)'
+                                  : 'var(--md-sys-color-on-surface-variant)',
                             }}
                           >
                             <Plus size={11} />
@@ -613,13 +742,19 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
 
                         <button
                           type="button"
-                          title="按住拖拽至左侧任意兼容槽位"
+                          title="按住拖拽至任意槽位或底部快捷投放坞"
+                          aria-label={`拖拽 ${Data.label(p)}`}
                           onClick={(e) => e.stopPropagation()}
                           onPointerDown={(e) => startDrag(e, p)}
-                          className="w-8 flex items-center justify-center shrink-0 cursor-grab active:cursor-grabbing opacity-65 hover:opacity-100"
-                          style={{ touchAction: 'none', color: 'var(--md-sys-color-on-surface-variant)' }}
+                          className="w-11 min-h-11 flex items-center justify-center shrink-0 cursor-grab active:cursor-grabbing opacity-80 hover:opacity-100 select-none"
+                          style={{
+                            touchAction: 'none',
+                            borderRadius: 'calc(10px * var(--m3e-shape-scale, 1))',
+                            backgroundColor: 'var(--md-sys-color-surface-container-low)',
+                            color: 'var(--md-sys-color-on-surface-variant)',
+                          }}
                         >
-                          <GripVertical size={16} />
+                          <GripVertical size={18} />
                         </button>
                       </div>
                     );
@@ -754,21 +889,71 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
         </div>
       )}
 
-      {/* Floating drag ghost */}
-      {dragState && (
-        <div
-          className="fixed z-999 pointer-events-none px-3 py-1.5 text-[12px] font-semibold shadow-lg"
-          style={{
-            left: dragState.x + 12,
-            top: dragState.y - 14,
-            borderRadius: 'calc(10px * var(--m3e-shape-scale, 1))',
-            backgroundColor: 'var(--md-sys-color-primary)',
-            color: 'var(--m3e-on-filled, var(--md-sys-color-on-primary))',
-          }}
-        >
-          {dragState.label}
-        </div>
-      )}
+      {/* Portal Drag Ghost + Touch Quick Drop Dock directly on document.body (avoids transform containing-block offset) */}
+      {dragState &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            <div
+              className="fixed left-1/2 bottom-3 -translate-x-1/2 z-[9998] w-[min(94vw,680px)] px-3 py-2.5 shadow-2xl"
+              style={{
+                borderRadius: 'calc(18px * var(--m3e-shape-scale, 1))',
+                backgroundColor: 'var(--md-sys-color-surface-container-high)',
+                border: '1.5px solid var(--md-sys-color-primary)',
+                backdropFilter: 'blur(12px)',
+              }}
+            >
+              <div className="flex items-center gap-1.5 text-[11px] font-medium mb-2" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                <ArrowDownToLine size={13} style={{ color: 'var(--md-sys-color-primary)' }} />
+                <span>拖放至下方任意兼容航律槽（松手即装入）：</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {quickDropTargets.map((qt: any) => {
+                  const isHov = hoverTarget?.frameId === qt.frameId && hoverTarget?.slot === qt.slot;
+                  return (
+                    <div
+                      key={`${qt.frameId}-${qt.slot}`}
+                      data-drop-frame={qt.frameId}
+                      data-drop-slot={qt.slot}
+                      className="min-h-11 px-3 py-2 flex items-center justify-center text-[12px] font-semibold whitespace-nowrap transition-transform"
+                      style={{
+                        borderRadius: 'calc(12px * var(--m3e-shape-scale, 1))',
+                        transform: isHov ? 'scale(1.06)' : undefined,
+                        backgroundColor: isHov
+                          ? 'var(--md-sys-color-primary)'
+                          : 'var(--md-sys-color-surface-container-highest)',
+                        color: isHov
+                          ? 'var(--m3e-on-filled, var(--md-sys-color-on-primary))'
+                          : 'var(--md-sys-color-on-surface)',
+                        border: isHov
+                          ? '1.5px solid var(--md-sys-color-primary)'
+                          : '1px dashed var(--md-sys-color-outline)',
+                      }}
+                    >
+                      {qt.label}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div
+              className="fixed z-[9999] pointer-events-none px-3.5 py-2 text-[13px] font-semibold shadow-2xl whitespace-nowrap"
+              style={{
+                left: dragState.x,
+                top: dragState.y,
+                transform: 'translate(-50%, -130%)',
+                borderRadius: 'calc(12px * var(--m3e-shape-scale, 1))',
+                backgroundColor: 'var(--md-sys-color-primary)',
+                color: 'var(--m3e-on-filled, var(--md-sys-color-on-primary))',
+                border: `1.5px solid ${dragState.color}`,
+              }}
+            >
+              {dragState.label}
+            </div>
+          </>,
+          document.body
+        )}
     </div>
   );
 };
