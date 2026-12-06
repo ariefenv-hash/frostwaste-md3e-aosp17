@@ -211,3 +211,44 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
   16dp 开关变体 / 拉伸平移 **在源码中 0 命中**（残留命中仅在本文件与 README
   的历史问题描述里）
 - AOSP17 铁律、Web 版旁证声明、4 轮校准文件全部原样保留
+
+
+---
+
+## 第 6 轮 · 按 Android 彩蛋真源提升矢量图质量
+
+用户：「按照安卓彩蛋风格提升矢量图质量」。全局铁律不变：AOSP
+`android-17.0.0_r1` 原生 Kotlin / Java / XML / res 唯一真源，官方 Web 版仅旁证。
+
+### 真源取证
+
+| 资源 | 出处 |
+|---|---|
+| `android14_patch_adaptive_{background,foreground}.xml` · `android14_patch_monochrome.xml` | `platform/frameworks/base/packages/EasterEgg/res/drawable/`（aosp-mirror master 原文） |
+| `android15_patch_adaptive_{background,foreground}.xml` · `android15_patch_monochrome.xml` | 同上 |
+| `platlogo.xml`（95 条路径：17 星三层 / 星场 / Planet 17 大气带 / ANDROID 字标） | `android17-qpr2-release` `core/res/res/drawable-nodpi/` |
+| 10 条行星纹理 | `landroid/Assets.kt`（android17-qpr2-release 提取副本） |
+| A17 螺旋 / 17 片结晶外环 / A16 轨道彗弧 / A15 Sputnik head | 既有逐值 pathData（108×108 adaptive icon 坐标） |
+
+### 处置
+
+- **A14 / A15 徽章重绘**：此前是自造三角形 / 虚线圆 / 矩形 / 线条近似。
+  新增 `patchDrawables.ts`（XML 逐值解析为节点树，含 group / clip-path /
+  `fillType=evenOdd` / `#AARRGGBB` alpha 拆分）与 `PatchVector.tsx`（AOSP
+  VectorDrawable → SVG 渲染器，viewport 108×108，空 clip 不裁剪，多 clip 逐层取交）。
+  组件按 adaptive icon 三层语义渲染 **背景+前景**，可切 `mono` 单色层 / `fg` 仅前景 /
+  `tint` 主题色。设置页「彩蛋溯源」与图鉴的四代徽章同步升级为真源原貌。
+- **A17 PlatLogo**：新增 `platlogoPaths.ts` + `A17PlatLogo`（512×512，95 条真源路径），
+  设置页彩蛋溯源加入展示。
+- **Canvas 几何去近似**：`landroidCanvas.ts` 删除 4 段自造贝塞尔（A17 螺旋 /
+  12 片算法结晶 / A16 彗弧 / A15 dome），改为真源 pathData 经
+  `Path2D.addPath + DOMMatrix` 归一化到 [-1,1] 单位盒；调用方缩放语义不变。
+- **行星纹理全量化**：`landroidPaths.ts` 补齐 `texture_gradient1` /
+  `texture_contour1/2/3` 共 4 条（与 qpr2 提取版逐值一致），纹理总数 6 → 10；
+  默认变体由 6 增至 8（`world.js` 的 `texIdx` 取模同步），两条超长 contour
+  仅登记数据、不进默认绘制，避免每帧长路径回退。
+- **飞船**：`spaceshipVisor` 改用 `Assets.kt` 真源常量，不再重复定义。
+- **保持**：A16/A17 既有逐值 pathData、全量 A17 控件/动效校准、模板排除、
+  依赖版本、扁平无渐变、动态取色，全部未动。
+
+新增 4 文件、修改 5 文件；无自造渐变、无新增依赖。

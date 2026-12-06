@@ -1,4 +1,6 @@
 import React from 'react';
+import { PatchSvg } from './PatchVector';
+import { A17_PLATLOGO_PATHS, PLATLOGO_VIEWBOX } from './platlogoPaths';
 
 /**
  * Vector emblems & spacecraft/orbital icons ported from AOSP 14–17 Easter Eggs:
@@ -6,7 +8,11 @@ import React from 'react';
  * - Android 15 (VanillaIceCream): android15_patch_* Sputnik dipole probe & star arc
  * - Android 16 (Baklava): android16_patch_* Orbital crescent eclipse & rocket bow
  * - Android 17 (Cinnamon Bun): android17_patch_* Crystalline polyhedral corona & spiral storm
- * - Landroid Assets.kt: spaceshipPath + spaceshipLegs + canopy visor + thrust plume
+ * - landroid/Assets.kt: spaceshipPath + spaceshipLegs + canopy visor
+ *
+ * 质量提升（AOSP 原生 XML 真源，非 Web 版）：A14/A15 徽章由自造三角形/虚线圆/
+ * 矩形近似，改为 PatchSvg 按 adaptive icon 三层语义渲染原生 pathData、
+ * clip-path、fillType 与配色；新增 A17 platlogo.xml（17 星 / Planet 17）。
  */
 
 export const AOSP_SPACESHIP_PATH =
@@ -151,60 +157,66 @@ export const A17PatchEmblem: React.FC<{
   </svg>
 );
 
-/* Android 14 UpsideDownCake Spaceflight Mission Triangle Patch */
-export const A14RocketEmblem: React.FC<{ size?: number; className?: string }> = ({
+/* ---- A14 / A15：原生 adaptive icon 三层（背景 + 前景 / 单色）---- */
+
+export interface PatchEmblemProps {
+  size?: number;
+  className?: string;
+  /** 'full' 原貌（默认）| 'mono' 主题化单色层 | 'fg' 仅前景 */
+  layer?: 'full' | 'mono' | 'fg';
+  /** 单色覆盖（currentColor 语义），不传则用 AOSP 真源配色 */
+  tint?: string;
+}
+
+export const A14RocketEmblem: React.FC<PatchEmblemProps> = ({
   size = 44,
   className = '',
+  layer = 'full',
+  tint,
 }) => (
-  <svg width={size} height={size} viewBox="0 0 108 108" className={className} aria-hidden="true">
-    <path
-      d="M54 12 L94 82 C96 86 93 91 88 91 L20 91 C15 91 12 86 14 82 Z"
-      fill="var(--md-sys-color-surface-container-highest)"
-      stroke="var(--md-sys-color-primary)"
-      strokeWidth="3.5"
-      strokeLinejoin="round"
-    />
-    <circle cx="54" cy="48" r="18" fill="var(--md-sys-color-primary-container)" />
-    <ellipse
-      cx="54"
-      cy="56"
-      rx="26"
-      ry="9"
-      transform="rotate(-24 54 56)"
-      fill="none"
-      stroke="var(--md-sys-color-tertiary)"
-      strokeWidth="3"
-    />
-    <g transform="translate(54 54) rotate(-45) scale(1.35)">
-      <path d={AOSP_SPACESHIP_PATH} fill="var(--md-sys-color-primary)" />
-      <path d={AOSP_SPACESHIP_VISOR_PATH} fill="var(--md-sys-color-on-primary)" opacity="0.85" />
-    </g>
-  </svg>
+  <PatchSvg
+    size={size}
+    className={className}
+    tint={tint}
+    title="Android 14 UpsideDownCake patch"
+    layers={
+      layer === 'mono'
+        ? ['android14_patch_monochrome']
+        : layer === 'fg'
+          ? ['android14_patch_adaptive_foreground']
+          : [
+              'android14_patch_adaptive_background',
+              'android14_patch_adaptive_foreground',
+            ]
+    }
+  />
 );
 
-/* Android 15 VanillaIceCream Sputnik Orbit Patch */
-export const A15SputnikEmblem: React.FC<{ size?: number; className?: string }> = ({
+export const A15SputnikEmblem: React.FC<PatchEmblemProps> = ({
   size = 44,
   className = '',
+  layer = 'full',
+  tint,
 }) => (
-  <svg width={size} height={size} viewBox="0 0 108 108" className={className} aria-hidden="true">
-    <circle
-      cx="54"
-      cy="54"
-      r="44"
-      fill="var(--md-sys-color-surface-container-highest)"
-      stroke="var(--md-sys-color-outline)"
-      strokeWidth="2.5"
-      strokeDasharray="6 5"
-    />
-    <rect x="18" y="48" width="22" height="10" rx="2" fill="var(--md-sys-color-secondary-container)" stroke="var(--md-sys-color-primary)" strokeWidth="2" />
-    <rect x="68" y="48" width="22" height="10" rx="2" fill="var(--md-sys-color-secondary-container)" stroke="var(--md-sys-color-primary)" strokeWidth="2" />
-    <circle cx="54" cy="53" r="14" fill="var(--md-sys-color-primary)" />
-    <line x1="48" y1="42" x2="36" y2="20" stroke="var(--md-sys-color-tertiary)" strokeWidth="3" strokeLinecap="round" />
-    <line x1="60" y1="42" x2="72" y2="20" stroke="var(--md-sys-color-tertiary)" strokeWidth="3" strokeLinecap="round" />
-    <circle cx="54" cy="53" r="5" fill="var(--md-sys-color-on-primary)" />
-  </svg>
+  <PatchSvg
+    size={size}
+    className={className}
+    tint={tint}
+    title="Android 15 VanillaIceCream patch"
+    layers={
+      layer === 'mono'
+        ? ['android15_patch_monochrome']
+        : layer === 'fg'
+          ? ['android15_patch_adaptive_foreground']
+          : [
+              'android15_patch_adaptive_background',
+              'android15_patch_adaptive_foreground',
+            ]
+    }
+  />
 );
+
+/* ---- A16 Baklava：轨道彗弧 + 火箭结（真源 pathData，保持既有逐值提取）---- */
 
 export const A16OrbitEmblem: React.FC<{ size?: number; className?: string }> = ({
   size = 28,
@@ -226,6 +238,35 @@ export const A16OrbitEmblem: React.FC<{ size?: number; className?: string }> = (
       d="M66.145,51.236C64.869,49.961 62.83,49.931 61.591,51.17L58.825,53.937L62.578,58.557L66.211,55.79C67.45,54.551 67.42,52.512 66.145,51.236Z"
       fill="var(--md-sys-color-primary)"
     />
+  </svg>
+);
+
+/* ---- A17 PlatLogo：core/res/res/drawable-nodpi/platlogo.xml 逐值提取 ---- */
+
+export const A17PlatLogo: React.FC<{
+  size?: number;
+  className?: string;
+  /** 只画某一组（如 'android-17-logo/heptadecagram-petals/tier1'） */
+  group?: string;
+  tint?: string;
+}> = ({ size = 44, className = '', group, tint }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox={PLATLOGO_VIEWBOX}
+    className={className}
+    aria-hidden="true"
+  >
+    {A17_PLATLOGO_PATHS.filter((p) => !group || p.group === group).map((p, i) => (
+      <path
+        key={`${p.name}-${i}`}
+        d={p.d}
+        fill={p.fill ? tint || p.fill : 'none'}
+        stroke={p.stroke ? tint || p.stroke : undefined}
+        strokeWidth={p.strokeWidth}
+        strokeLinecap={p.strokeLineCap}
+      />
+    ))}
   </svg>
 );
 

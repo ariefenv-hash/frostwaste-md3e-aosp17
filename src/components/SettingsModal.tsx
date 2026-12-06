@@ -19,6 +19,7 @@ import {
   A15SputnikEmblem,
   A16OrbitEmblem,
   A17PatchEmblem,
+  A17PlatLogo,
   AospButton,
   AospButtonGroup,
   AospCard,
@@ -726,6 +727,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               <A14RocketEmblem size={34} />
               <A15SputnikEmblem size={34} />
               <A16OrbitEmblem size={34} />
+              <A17PlatLogo size={34} />
               <span style={{ color: 'var(--md-sys-color-primary)' }}>
                 <SpacecraftIcon size={34} />
               </span>

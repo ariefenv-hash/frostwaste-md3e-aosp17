@@ -34,7 +34,7 @@
         rot: hash3(cx, cy, j + 3, seed) * TAU,
         tone: hash3(cx, cy, j + 4, seed),
         tall: hash3(cx, cy, j + 5, seed) > 0.62,
-        texIdx: Math.floor(hash3(cx, cy, j + 6, seed) * 6),
+        texIdx: Math.floor(hash3(cx, cy, j + 6, seed) * 8), // AOSP Assets.kt 10 纹理中的 8 个默认变体
       });
     }
     // 恒星场：每分块一组确定性星点 + 少量 4 向星芒星
