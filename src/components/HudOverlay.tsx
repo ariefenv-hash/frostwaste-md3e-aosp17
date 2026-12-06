@@ -80,9 +80,21 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({ snapshot }) => {
           >
             {hud.shipName && (
               <>
-                <span className="text-[12px] font-semibold whitespace-nowrap" style={{ color: 'var(--md-sys-color-primary)' }}>
+                <span
+                  className="text-[12px] font-semibold whitespace-nowrap"
+                  style={{ color: 'var(--md-sys-color-primary)' }}
+                  title={hud.dynamicTitle || ''}
+                >
                   {hud.shipName}
                 </span>
+                {hud.dynamicTitle && (
+                  <span
+                    className="hidden sm:inline text-[11px] whitespace-nowrap"
+                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                  >
+                    [{hud.dynamicTitle}]
+                  </span>
+                )}
                 <span aria-hidden="true" style={{ color: 'var(--md-sys-color-outline)' }}>
                   ·
                 </span>
@@ -245,6 +257,46 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({ snapshot }) => {
                 目标
               </span>
               <span>{hud.nodeObjective}</span>
+            </div>
+          )}
+
+          {hud.mode === 'endless' && hud.sectorMotif && (
+            <div
+              className="pointer-events-auto px-2.5 py-1 text-[11px] flex items-center gap-1.5 whitespace-nowrap"
+              title={hud.sectorMotif.desc}
+              style={{
+                borderRadius: '8px',
+                backgroundColor: 'color-mix(in srgb, var(--md-sys-color-surface-container-high) 86%, transparent)',
+                border: `1px solid color-mix(in srgb, ${hud.sectorMotif.color || 'var(--md-sys-color-tertiary)'} 55%, transparent)`,
+                backdropFilter: 'blur(12px)',
+              }}
+            >
+              <span className="font-semibold" style={{ color: hud.sectorMotif.color || 'var(--md-sys-color-tertiary)' }}>
+                母题：{hud.sectorMotif.name}
+              </span>
+              <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                · {hud.sectorMotif.tag}
+              </span>
+            </div>
+          )}
+
+          {hud.elemPhase && (
+            <div
+              className="pointer-events-auto px-2.5 py-1 text-[11px] flex items-center gap-1.5 whitespace-nowrap"
+              title={`${hud.elemPhase.label} (${hud.elemHeat ?? 0}°)：${hud.elemPhase.desc}`}
+              style={{
+                borderRadius: '8px',
+                backgroundColor: 'color-mix(in srgb, var(--md-sys-color-surface-container-high) 86%, transparent)',
+                border: `1px solid color-mix(in srgb, ${hud.elemPhase.color} 55%, transparent)`,
+                backdropFilter: 'blur(12px)',
+              }}
+            >
+              <span className="font-semibold" style={{ color: hud.elemPhase.color }}>
+                相态·{hud.elemPhase.name}
+              </span>
+              <span className="font-mono-code tabular-nums" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                {hud.elemHeat ?? 0}°
+              </span>
             </div>
           )}
 

@@ -61,6 +61,11 @@
     return d && d.element ? CFG.element(d.element) : null;
   }
 
+  function formOfPart(p) {
+    const d = defOf(p);
+    return d && d.form && CFG.verseForm ? CFG.verseForm(d.form) : null;
+  }
+
   function kindLabel(kind) {
     return ({
       cond:'触发条件', branch:'逻辑分支', mod:'成语/元素算子', effect:'效果/诗律令', count:'循环连段',
@@ -173,6 +178,9 @@
     let reactAccel = 0;
     let improvScale = 0;
     let hasOrbitMod = false;
+    let polMode = '';
+    let phaseBoost = false;
+    let inertBreaker = false;
     const elems = [];
     const modDefs = [];
 
@@ -208,11 +216,61 @@
       if (md.reactAccel) reactAccel += md.reactAccel;
       if (md.improvScale) improvScale += md.improvScale;
       if (md.orbitTag) hasOrbitMod = true;
+      if (md.polMode) polMode = md.polMode;
+      if (md.phaseBoost) phaseBoost = true;
+      if (md.inertBreaker) inertBreaker = true;
       if (md.element && !elems.includes(md.element)) elems.push(md.element);
     }
 
     const branchDef = branchPart ? CFG.branch(branchPart.id) : null;
     if (branchDef) modAmpBonus += 0.06 * CFG.tier(branchPart.tier).q;
+
+    const formDef = (ed.form && CFG.verseForm) ? CFG.verseForm(ed.form) : null;
+    const readMode = ed.readMode || (formDef && formDef.readMode) || 'normal';
+    const lineRule = ed.lineRule || ed.meter || '';
+    const formInfo = {
+      saoEcho: readMode === 'sao' || lineRule.indexOf('兮') >= 0,
+      silentGatha: readMode === 'silent',
+      stanza: ed.stanza || (readMode === 'stanza2' ? 2 : 1),
+      fuWeight: 0,
+      borrowedVerses: [],
+      shipHead: '',
+      dynamicVerseText: '',
+    };
+
+    if (formInfo.saoEcho) {
+      modPowerMul *= 1.08;
+    }
+    if (readMode === 'fu') {
+      const slotWeight = modParts.length + (branchPart ? 1 : 0) + (altPart ? 1 : 0);
+      formInfo.fuWeight = slotWeight;
+      modPowerMul *= 1 + Math.min(0.85, slotWeight * 0.14);
+      radiusBonus += slotWeight * 0.08;
+    }
+    if (readMode === 'silent') {
+      thrMul *= 0.85;
+    }
+    if (readMode === 'embed' && inv && Array.isArray(inv.parts)) {
+      const seenIds = new Set();
+      for (const ip of inv.parts) {
+        if (ip.kind !== 'effect' || ip.id === ed.id || seenIds.has(ip.id)) continue;
+        const vd = CFG.effect(ip.id);
+        if (vd && vd.isVerse) {
+          seenIds.add(ip.id);
+          formInfo.borrowedVerses.push(vd.id);
+        }
+      }
+      modPowerMul *= 1 + Math.min(4, formInfo.borrowedVerses.length) * 0.10;
+    }
+    if (readMode === 'cangtou') {
+      const shipName = (FW.Meta && FW.Meta.state && FW.Meta.state.shipName) || '无名孤舟';
+      formInfo.shipHead = shipName.slice(0, 1);
+      modPowerMul *= 1 + Math.min(0.24, shipName.length * 0.04);
+      formInfo.dynamicVerseText = formInfo.shipHead + '印 · 「' + shipName + '」' + (ed.motto ? ' — ' + ed.motto : '');
+    }
+    if (readMode === 'mosaic') {
+      modPowerMul *= 1.12;
+    }
 
     if (improvScale > 0) {
       const edits = Math.min(7, (FW.Game && FW.Game.editCount) || 0);
@@ -256,6 +314,12 @@
 
     const attrLines = [];
     attrLines.push('共鸣系数 ×' + amp.toFixed(2) + (elemText ? ' · 附着元素：' + elemText : ' · 无元素（可加元素或成语算子）'));
+    if (formDef) attrLines.push('体式【' + formDef.label + ' / ' + lineRule + '】：' + formDef.desc);
+    if (readMode === 'fu') attrLines.push('赋体铺陈：当前 ' + formInfo.fuWeight + ' 枚扩展块 → 强度 +' + Math.min(85, formInfo.fuWeight * 14) + '%');
+    if (readMode === 'embed' && formInfo.borrowedVerses.length) {
+      attrLines.push('集句借韵：已收录 ' + formInfo.borrowedVerses.length + ' 律他诗，同频借发「' + (CFG.effect(formInfo.borrowedVerses[0])?.label || '') + '」');
+    }
+    if (formInfo.dynamicVerseText) attrLines.push('藏头铭印：' + formInfo.dynamicVerseText);
     if (branchDef) attrLines.push('逻辑门：' + branchDef.desc);
     if (altDef) attrLines.push('副效果槽：' + altDef.label + '（触发末段或分支切换时释放）');
     if (elems.length >= 2) attrLines.push('单框双元素自反应：每次连续命中将直接激荡「' + elems.slice(0,2).map(x=>CFG.element(x)?.name).join('×') + '」反应！');
@@ -264,6 +328,8 @@
     frame.cache = {
       ready: true, threshold, segments, power, amp, cost,
       qc, qe, cond: cd, effect: ed, nBase: n.n,
+      formDef, readMode, lineRule, formInfo,
+      dynamicVerseText: formInfo.dynamicVerseText,
       branch: branchDef, branchPart,
       altEffect: altDef, altPart,
       mods: modDefs,
@@ -274,6 +340,7 @@
         speedBonus, radiusBonus, pierceBonus, extraShots, lowHpBoost,
         finisherMul, shieldLeech, healOnSeg, nearSpeedup, rampPerSeg, rangeDamageBonus,
         altMulBonus, reactAccel, improvScale,
+        polMode, phaseBoost, inertBreaker,
       },
       used: usedSlots(frame),
       cap: frame.slotCap || defaultSlotCap(),
@@ -669,7 +736,7 @@
   }
 
   FW.Data = {
-    uid, makePart, randomPart, defOf, tierName, tierColor, elementOfPart,
+    uid, makePart, randomPart, defOf, tierName, tierColor, elementOfPart, formOfPart,
     kindLabel, label, desc, attrNote, costOf, defaultSlotCap, usedSlots,
     makeFrame, byUid, indexInv, derive, recalc, recalcAll,
     findOwner, ownerText, ownerDetail, organizeParts, slotWantsKind,

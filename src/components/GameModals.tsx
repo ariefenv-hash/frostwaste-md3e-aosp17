@@ -37,7 +37,7 @@ export interface GameModalsProps {
 const HUB_SECTIONS: HubSection[] = ['quickstart', 'campaign', 'meta', 'codex', 'quests', 'puzzle'];
 
 export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
-  const { modal, hasSave, muted, newBest, victory, game, meta, endlessUnlocked, clearedVol1, shipName, shipMotto, dialogue, nodeTransition } = snapshot;
+  const { modal, hasSave, muted, newBest, victory, game, meta, endlessUnlocked, clearedVol1, shipName, shipMotto, dynamicTitle, dialogue, nodeTransition } = snapshot;
   const FW = (window as any).FW || {};
   const CFG = FW.CFG;
   const UI = FW.UI;
@@ -238,6 +238,18 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
                 <span className="font-semibold" style={{ color: 'var(--md-sys-color-primary)' }}>
                   现役旗舰「{shipName}」
                 </span>
+                {dynamicTitle && (
+                  <span
+                    className="px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"
+                    style={{
+                      borderRadius: '6px',
+                      backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                      color: 'var(--md-sys-color-tertiary)',
+                    }}
+                  >
+                    {dynamicTitle}
+                  </span>
+                )}
                 <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>· {shipMotto}</span>
               </div>
               <button
@@ -641,10 +653,23 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
           <h1 className="font-display text-[30px] font-bold mt-1 font-mono-code">
             {victory && stageDef ? `${stageDef.title} 通关` : `总分 ${score}`}
           </h1>
-          <div className="text-[12px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-            执律舰「{shipName || '无名孤舟'}」 · {shipMotto || '一苇渡星海'}
-            {' · '}
-            {victory ? `航志分 ${score}` : newBest ? '新纪录已刻录' : `最佳 ${game.best || 0}`}
+          <div className="text-[12px] mt-1 flex flex-wrap items-center justify-center gap-1.5" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+            <span>执律舰「{shipName || '无名孤舟'}」</span>
+            {dynamicTitle && (
+              <span
+                className="px-1.5 py-0.5 text-[11px] font-medium"
+                style={{
+                  borderRadius: '6px',
+                  backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                  color: 'var(--md-sys-color-tertiary)',
+                }}
+              >
+                {dynamicTitle}
+              </span>
+            )}
+            <span>· {shipMotto || '一苇渡星海'}</span>
+            <span>·</span>
+            <span>{victory ? `航志分 ${score}` : newBest ? '新纪录已刻录' : `最佳 ${game.best || 0}`}</span>
           </div>
 
           {victory && stageDef?.clueReward && (

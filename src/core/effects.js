@@ -7,6 +7,20 @@
   const { CFG, Audio, Data } = FW;
   function CV() { return (FW.Theme && FW.Theme.canvas) || {}; }
 
+  function resolvePhase(game) {
+    if (!CFG.resolveElemPhase) return null;
+    let biomeIdx = 0;
+    const st = game.stageId && CFG.stageDef ? CFG.stageDef(game.stageId) : null;
+    if (st && typeof st.biomeIndex === 'number') {
+      biomeIdx = st.biomeIndex;
+    } else if (FW.World && FW.World.biomeAt && game.player) {
+      const b = FW.World.biomeAt(game.player.x, game.player.y);
+      const idx = CFG.BIOMES ? CFG.BIOMES.indexOf(b) : -1;
+      if (idx >= 0) biomeIdx = idx;
+    }
+    return CFG.resolveElemPhase(game.elemHeat || 0, biomeIdx);
+  }
+
   function fire(game, f) {
     const c = f.cache;
     if (!c || !c.ready) return;
@@ -18,8 +32,10 @@
     Audio.play('rule');
     const Ent = FW.Ent;
     const elemColor = c.primaryElement ? c.primaryElement.color : (CV().ringRule || '#C1A5F2');
-    Ent.ring(game, game.player.x, game.player.y,
-      { r0:8, r1:52, life:0.32, color: elemColor, width:2, soft:true });
+    if (c.readMode !== 'silent') {
+      Ent.ring(game, game.player.x, game.player.y,
+        { r0:8, r1:52, life:0.32, color: elemColor, width:2, soft:true });
+    }
     game.ruleLog(f, c.segments);
     if (f.id === 0 && game.onTutorialEvent) game.onTutorialEvent('frame0_fire');
     if (c.autopilotReady && game.checkAutopilotFromFrames) game.checkAutopilotFromFrames();
@@ -75,6 +91,8 @@
 
     const stageMult = (game.stageMod && game.stageMod.chargeMul) ? game.stageMod.chargeMul : 1;
     const playerChargeMult = 1 + ((p && p.chargeBonus) || 0) + ((p && p.pct && p.pct.chargeRate) || 0);
+    const phase = resolvePhase(game);
+    const phaseChargeMul = phase && phase.thresholdMul ? 1 / phase.thresholdMul : 1;
 
     for (const f of game.frames) {
       const c = f.cache;
@@ -85,7 +103,7 @@
           : 0;
         const elemBonus = (game.stageMod && game.stageMod.frostVoltBoost && (c.elements.includes('frost') || c.elements.includes('volt')))
           ? 0.15 : 0;
-        f.clock += dt * (1 + craneBonus + elemBonus) * stageMult * playerChargeMult;
+        f.clock += dt * (1 + craneBonus + elemBonus) * stageMult * playerChargeMult * phaseChargeMul;
         let guard = 0;
         while (f.clock >= c.threshold && guard++ < 8) {
           f.clock -= c.threshold;
@@ -106,7 +124,7 @@
     void p;
   }
 
-  function execEffect(game, f, effectDef, rawPower, modState, elementId, elemList) {
+  function execEffect(game, f, effectDef, rawPower, modState, elementId, elemList, segIdx) {
     const Ent = FW.Ent;
     const p = game.player;
     const E = effectDef;
@@ -121,12 +139,26 @@
 
     const radMul = 1 + (modState.radiusBonus || 0);
     const spdMul = 1 + (modState.speedBonus || 0);
+    const zoneLifeMul = game.sectorMotif === 'echo_sector' ? 1.35 : 1;
     const dmgOpt = {
       color: elemColor,
       element: elementId || E.element || null,
       shieldLeech: modState.shieldLeech || 0,
+      bilingualCrit: !!(modState.bilingualCrit || E.readMode === 'mosaic' || E.readMode === 'log'),
+      polarity: modState.polarity || '+',
+      phaseBoost: !!modState.phaseBoost,
+      inertBreaker: !!modState.inertBreaker,
       elemList,
     };
+
+    function fireBullet(bx, by, bdx, bdy, bspd, bdmg, bopt) {
+      Ent.bullet(game, bx, by, bdx, bdy, bspd, bdmg, {
+        polarity: dmgOpt.polarity,
+        phaseBoost: dmgOpt.phaseBoost,
+        inertBreaker: dmgOpt.inertBreaker,
+        ...bopt,
+      });
+    }
 
     switch (E.id) {
       case 'volley':
@@ -134,7 +166,7 @@
         const shots = (E.shots || 5) + (modState.extraShots || 0);
         for (let i = 0; i < shots; i++) {
           const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * (E.spread || 0.14);
-          Ent.bullet(game, p.x, p.y, Math.cos(a), Math.sin(a),
+          fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
             CFG.PLAYER.bulletSpeed * (E.speedMul || 1.05) * spdMul, rawPower * (E.per || 0.44),
             {
               pierce: (E.pierce || 1) + (modState.pierceBonus || 0),
@@ -203,7 +235,7 @@
           if (d < R) {
             e.x += dx / d * rawPower * E.pullPer; e.y += dy / d * rawPower * E.pullPer;
             e.slow = Math.max(e.slow || 0, E.slow);
-            Ent.applyElement(game, e, dmgOpt.element, rawPower * 0.35);
+            Ent.applyElement(game, e, dmgOpt.element, rawPower * 0.35, dmgOpt);
           }
         }
         break;
@@ -270,7 +302,8 @@
           const zx = p.x + Math.cos(a) * dist, zy = p.y + Math.sin(a) * dist;
           Ent.ring(game, zx, zy, { r0:4, r1:R, life:0.35, color: elemColor, width:2 });
           if (game.zones && game.zones.length < 26) {
-            game.zones.push({ x:zx, y:zy, r:R, life:2.8, max:2.8, tick:0, dmg:rawPower * 0.42, element:dmgOpt.element, color:elemColor });
+            const zLife = 2.8 * zoneLifeMul;
+            game.zones.push({ x:zx, y:zy, r:R, life:zLife, max:zLife, tick:0, dmg:rawPower * 0.42, element:dmgOpt.element, color:elemColor });
           }
           for (const e of game.enemies) {
             const dx = e.x - zx, dy = e.y - zy;
@@ -283,7 +316,7 @@
         const shots = 1 + (modState.extraShots ? 2 : 0);
         for (let i = 0; i < shots; i++) {
           const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * 0.14;
-          Ent.bullet(game, p.x, p.y, Math.cos(a), Math.sin(a),
+          fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
             CFG.PLAYER.bulletSpeed * E.speedMul * spdMul, rawPower * E.dmgMul,
             {
               pierce: (E.pierce || 4) + (modState.pierceBonus || 0),
@@ -315,7 +348,7 @@
           const ang = tgt
             ? Math.atan2(tgt.y - p.y, tgt.x - p.x) + (i >= cands.length ? (i - cands.length) * 0.15 : 0)
             : Math.atan2(ay, ax) + (i / bolts) * Math.PI * 2;
-          Ent.bullet(game, p.x, p.y, Math.cos(ang), Math.sin(ang),
+          fireBullet(p.x, p.y, Math.cos(ang), Math.sin(ang),
             CFG.PLAYER.bulletSpeed * (E.speedMul || 1.25) * spdMul, rawPower * (E.per || 0.55),
             {
               pierce: (E.pierce || 2) + (modState.pierceBonus || 0),
@@ -353,7 +386,8 @@
         const ty = target ? target.y : p.y + ay * 110;
         Ent.ring(game, tx, ty, { r0:10, r1:R, life:0.42, color: elemColor, width:2.5 });
         if (game.zones && game.zones.length < 28) {
-          game.zones.push({ x:tx, y:ty, r:R, life:3.2, max:3.2, tick:0, dmg:rawPower * 0.45, element:dmgOpt.element || 'volt', color:elemColor });
+          const zLife = 3.2 * zoneLifeMul;
+          game.zones.push({ x:tx, y:ty, r:R, life:zLife, max:zLife, tick:0, dmg:rawPower * 0.45, element:dmgOpt.element || 'volt', color:elemColor });
         }
         for (const e of game.enemies) {
           if (!e.dead && (e.x - tx) ** 2 + (e.y - ty) ** 2 < R * R) {
@@ -383,7 +417,7 @@
         const shots = (E.shots || 4) + (modState.extraShots || 0);
         for (let i = 0; i < shots; i++) {
           const ang = Math.atan2(ay, ax) + (i / shots) * Math.PI * 2;
-          Ent.bullet(game, p.x, p.y, Math.cos(ang), Math.sin(ang),
+          fireBullet(p.x, p.y, Math.cos(ang), Math.sin(ang),
             CFG.PLAYER.bulletSpeed * (E.speedMul || 1.22) * spdMul, rawPower * (E.per || 0.65),
             {
               pierce: (E.pierce || 2) + (modState.pierceBonus || 0),
@@ -405,7 +439,7 @@
         const shots = 1 + (modState.extraShots ? 1 : 0);
         for (let i = 0; i < shots; i++) {
           const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * 0.10;
-          Ent.bullet(game, p.x, p.y, Math.cos(a), Math.sin(a),
+          fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
             CFG.PLAYER.bulletSpeed * (E.speedMul || 1.38) * spdMul, rawPower * (E.dmgMul || 1.22) * dmgBonus,
             {
               pierce: (E.pierce || 3) + (modState.pierceBonus || 0),
@@ -422,7 +456,7 @@
         const shots = 1 + (modState.extraShots ? 1 : 0);
         for (let i = 0; i < shots; i++) {
           const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * 0.16;
-          Ent.bullet(game, p.x, p.y, Math.cos(a), Math.sin(a),
+          fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
             CFG.PLAYER.bulletSpeed * (E.speedMul || 1.36) * spdMul, rawPower * (E.dmgMul || 1.42),
             {
               pierce: (E.pierce || 6) + (modState.pierceBonus || 0),
@@ -481,8 +515,9 @@
         const ty = target ? target.y : p.y + ay * 105;
         Ent.ring(game, tx, ty, { r0:14, r1:R, life:0.46, color: elemColor, width:2.5 });
         if (game.zones && game.zones.length < 28) {
+          const zLife = 3.4 * zoneLifeMul;
           game.zones.push({
-            x:tx, y:ty, r:R, life:3.4, max:3.4, tick:0,
+            x:tx, y:ty, r:R, life:zLife, max:zLife, tick:0,
             dmg:rawPower * 0.40, element:dmgOpt.element || 'tide', color:elemColor,
             pullStrength: 68,
           });
@@ -498,7 +533,8 @@
           const zy = p.y + Math.sin(aimAng) * dist;
           Ent.ring(game, zx, zy, { r0:6, r1:R, life:0.36, color: elemColor, width:2.5 });
           if (game.zones && game.zones.length < 28) {
-            game.zones.push({ x:zx, y:zy, r:R, life:2.6, max:2.6, tick:0, dmg:rawPower * 0.44, element:dmgOpt.element || 'ember', color:elemColor });
+            const zLife = 2.6 * zoneLifeMul;
+            game.zones.push({ x:zx, y:zy, r:R, life:zLife, max:zLife, tick:0, dmg:rawPower * 0.44, element:dmgOpt.element || 'ember', color:elemColor });
           }
           for (const e of game.enemies) {
             if (!e.dead && (e.x - zx) ** 2 + (e.y - zy) ** 2 < R * R) {
@@ -526,6 +562,234 @@
         Ent.ring(game, p.x, p.y, { r0:12, r1:72 * radMul, life:0.35, color: elemColor, width:2 });
         break;
       }
+
+      /* ★ D 层二创设定 · 12 类新体式专属效果 */
+      case 'verse_yuefu_song': {
+        const isEven = (segIdx || 1) % 2 === 0;
+        const shots = (isEven ? 5 : 3) + (modState.extraShots || 0);
+        const spread = isEven ? 0.17 : 0.11;
+        for (let i = 0; i < shots; i++) {
+          const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * spread;
+          fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
+            CFG.PLAYER.bulletSpeed * (E.speedMul || 1.26) * spdMul, rawPower * (isEven ? 0.48 : 0.62),
+            {
+              pierce: (E.pierce || 2) + (modState.pierceBonus || 0),
+              r: 4.5, color: elemColor, rule: true,
+              element: dmgOpt.element,
+              shieldLeech: dmgOpt.shieldLeech,
+              originX: p.x, originY: p.y,
+            });
+        }
+        if (isEven) {
+          p.hasteAmt = Math.min(0.9, Math.max(p.hasteAmt || 0, 0.16));
+          p.hasteT = Math.max(p.hasteT || 0, 1.1);
+        }
+        break;
+      }
+      case 'verse_sao_lament': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        const aimAng = Math.atan2(ay, ax);
+        Ent.ring(game, p.x + Math.cos(aimAng) * 28, p.y + Math.sin(aimAng) * 28, { r0:12, r1:R, life:0.38, color: elemColor, width:2.8 });
+        for (const e of game.enemies) {
+          if (e.dead) continue;
+          const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+          if (d < R) {
+            e.knockX += (dx / d) * 110;
+            e.knockY += (dy / d) * 110;
+            Ent.damageEnemy(game, e, rawPower * 0.96, dmgOpt);
+          }
+        }
+        break;
+      }
+      case 'verse_xiaoling_twin': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        const upperStanza = (segIdx || 1) % 2 === 1;
+        const stanzaElem = upperStanza ? (dmgOpt.element || 'frost') : 'ember';
+        const stCol = CFG.element(stanzaElem)?.color || elemColor;
+        Ent.ring(game, p.x, p.y, { r0:10, r1:R, life:0.38, color: stCol, width:2.4 });
+        for (const e of game.enemies) {
+          if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+            if (upperStanza) e.slow = Math.max(e.slow || 0, 2.4);
+            Ent.damageEnemy(game, e, rawPower * (upperStanza ? 0.90 : 0.85), { ...dmgOpt, element: stanzaElem, color: stCol });
+          }
+        }
+        if (!upperStanza) Ent.grantShield(game, E.shieldGain || 5);
+        break;
+      }
+      case 'verse_taoshu_suite': {
+        const beat = ((segIdx || 1) - 1) % 3;
+        if (beat === 0) {
+          const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+          Ent.ring(game, p.x, p.y, { r0:10, r1:R, life:0.32, color: elemColor, width:2 });
+          for (const e of game.enemies) {
+            if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+              e.slow = Math.max(e.slow || 0, 1.8);
+              Ent.damageEnemy(game, e, rawPower * 0.72, dmgOpt);
+            }
+          }
+        } else if (beat === 1) {
+          fireBullet(p.x, p.y, ax, ay, CFG.PLAYER.bulletSpeed * 1.38 * spdMul, rawPower * 1.05, {
+            pierce: (E.pierce || 3) + 2 + (modState.pierceBonus || 0),
+            r: 6, color: elemColor, rule: true, element: dmgOpt.element,
+            shieldLeech: dmgOpt.shieldLeech, originX: p.x, originY: p.y,
+          });
+        } else {
+          const R = Math.min(E.rCap * radMul * 1.15, (E.rBase + rawPower * E.rPer) * radMul * 1.15);
+          Ent.ring(game, p.x, p.y, { r0:14, r1:R, life:0.42, color: '#FFD678', width:3.2 });
+          for (const e of game.enemies) {
+            if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+              Ent.damageEnemy(game, e, rawPower * 1.48, { ...dmgOpt, forceCrit: true, armorBreak: true });
+            }
+          }
+        }
+        break;
+      }
+      case 'verse_fu_catalog': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        Ent.ring(game, p.x, p.y, { r0:12, r1:R, life:0.46, color: elemColor, width:3 });
+        for (const e of game.enemies) {
+          const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+          if (!e.dead && d < R) {
+            e.knockX += (dx / d) * 120;
+            e.knockY += (dy / d) * 120;
+            Ent.damageEnemy(game, e, rawPower * 0.94, dmgOpt);
+          }
+        }
+        Ent.grantShield(game, E.shieldGain || 4);
+        break;
+      }
+      case 'verse_huiwen_orb': {
+        const spdNow = Math.hypot(p.vx || 0, p.vy || 0);
+        const forwardRead = spdNow > p.speed * 0.45 || p.dashT > 0;
+        if (forwardRead) {
+          const shots = (E.shots || 5) + (modState.extraShots || 0);
+          for (let i = 0; i < shots; i++) {
+            const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * 0.14;
+            fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
+              CFG.PLAYER.bulletSpeed * (E.speedMul || 1.25) * spdMul, rawPower * 0.56,
+              {
+                pierce: (E.pierce || 2) + (modState.pierceBonus || 0),
+                r: 5, color: elemColor, rule: true, element: dmgOpt.element,
+                shieldLeech: dmgOpt.shieldLeech, originX: p.x, originY: p.y,
+              });
+          }
+        } else {
+          const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+          Ent.ring(game, p.x, p.y, { r0:R, r1:20, life:0.42, color: elemColor, width:2.5 });
+          let cleared = 0;
+          if (game.ebullets && game.ebullets.length) {
+            for (const b of game.ebullets) {
+              if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < R * R && cleared < 8) { b.life = 0; cleared++; }
+            }
+          }
+          for (const e of game.enemies) {
+            if (e.dead) continue;
+            const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
+            if (d < R) {
+              e.x += (dx / d) * Math.min(d * 0.35, 32);
+              e.y += (dy / d) * Math.min(d * 0.35, 32);
+              Ent.damageEnemy(game, e, rawPower * 0.85, dmgOpt);
+            }
+          }
+          Ent.grantShield(game, E.shieldGain || 6);
+        }
+        break;
+      }
+      case 'verse_dingzhen_link': {
+        let cur = target, from = { x:p.x, y:p.y };
+        const hit = new Set();
+        const jumps = (E.jumps || 4) + (modState.extraShots ? 1 : 0);
+        for (let i = 0; i < jumps && cur; i++) {
+          hit.add(cur);
+          game.chains.push({ x1:from.x, y1:from.y, x2:cur.x, y2:cur.y, life:0.26, max:0.26, color: elemColor });
+          Ent.damageEnemy(game, cur, rawPower * Math.max(0.50, 1 - i * 0.12), dmgOpt);
+          from = { x:cur.x, y:cur.y };
+          let nxt = null, bd = ((E.jumpRange || 275) * radMul) ** 2;
+          for (const e of game.enemies) {
+            if (e.dead || hit.has(e)) continue;
+            const d2 = (e.x - from.x) ** 2 + (e.y - from.y) ** 2;
+            if (d2 < bd) { bd = d2; nxt = e; }
+          }
+          cur = nxt;
+        }
+        break;
+      }
+      case 'verse_jiju_anthology': {
+        const shots = (E.shots || 3) + (modState.extraShots || 0);
+        for (let i = 0; i < shots; i++) {
+          const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * 0.18;
+          fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
+            CFG.PLAYER.bulletSpeed * (E.speedMul || 1.30) * spdMul, rawPower * (E.per || 0.62),
+            {
+              pierce: (E.pierce || 3) + (modState.pierceBonus || 0),
+              r: 5.5, color: elemColor, rule: true, element: dmgOpt.element,
+              shieldLeech: dmgOpt.shieldLeech, originX: p.x, originY: p.y,
+            });
+        }
+        break;
+      }
+      case 'verse_cangtou_seal': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        const head = (f && f.cache && f.cache.formInfo && f.cache.formInfo.shipHead) || '舟';
+        Ent.ring(game, p.x, p.y, { r0:10, r1:R, life:0.40, color: elemColor, width:2.6 });
+        if (!FW.reduced && (segIdx || 1) === 1) {
+          Ent.floatText(game, p.x, p.y - 28, head + '·印', elemColor);
+        }
+        for (const e of game.enemies) {
+          if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+            Ent.damageEnemy(game, e, rawPower * 0.96, dmgOpt);
+          }
+        }
+        break;
+      }
+      case 'verse_gatha_silence': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        Ent.grantShield(game, (E.shieldGain || 8) + rawPower * 0.20);
+        p.hp = Math.min(p.hpMax, p.hp + (E.healGain || 4));
+        p.dashCd = Math.max(0, p.dashCd - 0.25);
+        for (const fr of game.frames) {
+          if (fr !== f && fr.cache && fr.cache.ready && fr.cache.cond.kind === 'clock') {
+            fr.clock += 0.18;
+          }
+        }
+        for (const e of game.enemies) {
+          if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+            e.slow = Math.max(e.slow || 0, 2.2);
+            Ent.damageEnemy(game, e, rawPower * 0.65, dmgOpt);
+          }
+        }
+        break;
+      }
+      case 'verse_polyglot_beacon': {
+        const shots = (E.shots || 2) + (modState.extraShots || 0);
+        for (let i = 0; i < shots; i++) {
+          const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * 0.10;
+          fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
+            CFG.PLAYER.bulletSpeed * (E.speedMul || 1.40) * spdMul, rawPower * (E.per || 0.78),
+            {
+              pierce: (E.pierce || 4) + (modState.pierceBonus || 0),
+              r: 6, color: elemColor, rule: true, element: dmgOpt.element,
+              forceCrit: i === shots - 1, armorBreak: true,
+              shieldLeech: dmgOpt.shieldLeech, originX: p.x, originY: p.y,
+            });
+        }
+        break;
+      }
+      case 'verse_log_telemetry': {
+        let best = target;
+        let bestScore = -1;
+        for (const e of game.enemies) {
+          if (e.dead) continue;
+          const sc = (e.boss ? 10000 : 0) + e.hpMax - Math.hypot(e.x - p.x, e.y - p.y) * 0.2;
+          if (sc > bestScore) { bestScore = sc; best = e; }
+        }
+        if (best) {
+          game.chains.push({ x1:p.x, y1:p.y, x2:best.x, y2:best.y, life:0.28, max:0.28, color: elemColor });
+          Ent.ring(game, best.x, best.y, { r0:6, r1:48 * radMul, life:0.28, color: elemColor, width:2 });
+          Ent.damageEnemy(game, best, rawPower * 1.25, { ...dmgOpt, armorBreak: true });
+        }
+        break;
+      }
       default: break;
     }
     void f;
@@ -535,13 +799,18 @@
     const Ent = FW.Ent;
     const c = f.cache, p = game.player;
     const M = c.modifiers || {};
-    let P = c.power * (1 + ((p && p.pct && p.pct.rulePower) || 0));
+    const phase = resolvePhase(game);
+    let P = c.power * (1 + ((p && p.pct && p.pct.rulePower) || 0)) * (phase ? phase.powerMul : 1) * (M.phaseBoost ? 1.10 : 1);
 
     Audio.play('seg');
     const elemColor = c.primaryElement ? c.primaryElement.color : (c.qe >= 1.9 ? (CV().bulletRule || '#F0B47A') : (CV().ring || '#8FD3E8'));
-    Ent.ring(game, p.x, p.y, { r0:4, r1:26 + segIdx * 2, life:0.22, color: elemColor, width:1.5, soft:true });
-    Ent.fx(game, p.x, p.y, { vx:(Math.random()-0.5)*120, vy:(Math.random()-0.5)*120,
-      life:0.3, r:2.4, color: elemColor });
+    if (c.readMode !== 'silent') {
+      Ent.ring(game, p.x, p.y, { r0:4, r1:26 + segIdx * 2, life:0.22, color: elemColor, width:1.5, soft:true });
+      Ent.fx(game, p.x, p.y, { vx:(Math.random()-0.5)*120, vy:(Math.random()-0.5)*120,
+        life:0.3, r:2.4, color: elemColor });
+    } else {
+      Ent.ring(game, p.x, p.y, { r0:6, r1:36, life:0.25, color: elemColor, width:1, soft:true });
+    }
 
     if (M.healOnSeg && M.healOnSeg > 0) {
       p.hp = Math.min(p.hpMax, p.hp + M.healOnSeg);
@@ -554,10 +823,47 @@
     }
     const isLast = segIdx >= (totalSegs || c.segments);
     const modLocal = { ...M };
+    const motifId = game.sectorMotif;
+    const curFormId = (c.formDef && c.formDef.id) || (c.effect && c.effect.form) || null;
+    if (motifId) {
+      if (motifId === 'anti_meter') {
+        if ((segIdx || 1) === 1) {
+          if (curFormId && game.lastVerseForm) {
+            f._antiMeterFactor = game.lastVerseForm === curFormId ? 0.82 : 1.22;
+          } else {
+            f._antiMeterFactor = 1;
+          }
+          if (curFormId) game.lastVerseForm = curFormId;
+        }
+        P *= f._antiMeterFactor || 1;
+      } else if (motifId === 'fragmented_verse') {
+        const fragParts = (c.mods ? c.mods.length : 0) + (c.branch ? 1 : 0) + (c.altEffect ? 1 : 0);
+        const fragBonus = Math.min(0.30, fragParts * 0.06 + Math.min(0.10, (game.kills || 0) * 0.001));
+        P *= 1 + fragBonus;
+      } else if (motifId === 'mirror_volume') {
+        if (curFormId === 'huiwen' || curFormId === 'cipai') P *= 1.30;
+      } else if (motifId === 'echo_sector') {
+        if (isLast && (f.fires % 2 === 0) && game.frames && game.frames.length > 1) {
+          const nxtF = game.frames[(f.id + 1) % game.frames.length];
+          if (nxtF && nxtF.cache && nxtF.cache.ready && nxtF.cache.cond.kind === 'clock') nxtF.clock += 0.18;
+        }
+      } else if (motifId === 'silent_zone') {
+        const isQuietOrNonProj = c.readMode === 'silent' || c.readMode === 'log' ||
+          (!c.effect.ratio && !c.effect.shots);
+        P *= isQuietOrNonProj ? 1.35 : 0.88;
+      } else if (motifId === 'bilingual_beacon') {
+        if (c.readMode === 'mosaic' || c.readMode === 'log') {
+          P *= 1.12;
+          modLocal.bilingualCrit = true;
+        }
+      }
+    }
     if (isLast && M.finisherMul && M.finisherMul > 1) {
       P *= M.finisherMul;
       modLocal.pierceBonus = (modLocal.pierceBonus || 0) + 2;
-      Ent.ring(game, p.x, p.y, { r0:10, r1:65, life:0.26, color:'#FFD678', width:2 });
+      if (c.readMode !== 'silent') {
+        Ent.ring(game, p.x, p.y, { r0:10, r1:65, life:0.26, color:'#FFD678', width:2 });
+      }
       emit(game, 'crit', { source: 'finisher', frame: f });
     }
 
@@ -650,12 +956,56 @@
       triggerAlt = true;
     }
 
+    const primaryPol = M.polMode === 'alt' ? ((segIdx % 2 === 0) ? '-' : '+') : '+';
     if (runPrimary) {
-      execEffect(game, f, c.effect, P, modLocal, activeElem, elems);
+      execEffect(game, f, c.effect, P, { ...modLocal, polarity: primaryPol }, activeElem, elems, segIdx);
     }
     if (triggerAlt && c.altEffect) {
       const altElem = (c.altEffect.element) || elems[1] || activeElem;
-      execEffect(game, f, c.altEffect, P * altScale, modLocal, altElem, elems);
+      const altPol = primaryPol === '+' ? '-' : '+';
+      execEffect(game, f, c.altEffect, P * altScale, { ...modLocal, polarity: altPol }, altElem, elems, segIdx);
+    }
+
+    // Poetic ReadMode secondary hooks (D 层二创设定)
+    if (c.formInfo && c.formInfo.saoEcho && isLast) {
+      const R = 110 * (1 + (modLocal.radiusBonus || 0));
+      Ent.ring(game, p.x, p.y, { r0:14, r1:R, life:0.34, color: elemColor, width:2.2 });
+      for (const e of game.enemies) {
+        if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+          Ent.damageEnemy(game, e, P * 0.48, {
+            color: elemColor,
+            element: activeElem,
+            polarity: primaryPol,
+            phaseBoost: !!modLocal.phaseBoost,
+            inertBreaker: !!modLocal.inertBreaker,
+          });
+        }
+      }
+    }
+    if (c.readMode === 'chain' && isLast && game.frames && game.frames.length > 1) {
+      const nxt = game.frames[(f.id + 1) % game.frames.length];
+      if (nxt && nxt.cache && nxt.cache.ready) {
+        if (nxt.cache.cond.kind === 'clock') nxt.clock += 0.35;
+        else nxt.tally += 1;
+      }
+    }
+    if (c.readMode === 'embed' && isLast && c.formInfo && c.formInfo.borrowedVerses && c.formInfo.borrowedVerses.length) {
+      const bId = c.formInfo.borrowedVerses[(f.fires || 0) % c.formInfo.borrowedVerses.length];
+      const bDef = CFG.effect(bId);
+      if (bDef) {
+        execEffect(game, f, bDef, P * 0.52, { ...modLocal, polarity: primaryPol === '+' ? '-' : '+' }, bDef.element || activeElem, elems, segIdx);
+      }
+    }
+    if (c.readMode === 'log' && isLast) {
+      if (!game._lastLogPulse || game.time - game._lastLogPulse >= 3.5) {
+        game._lastLogPulse = game.time;
+        const shipLabel = (FW.Meta && FW.Meta.state && FW.Meta.state.shipName) || '孤舟';
+        game.commBar = {
+          text: `[LOG ${Math.floor(game.time)}s · ${shipLabel}] (${Math.round(p.x)},${Math.round(p.y)}) 敌 ${game.enemies.length}`,
+          tone: 'info',
+          timer: 3.4,
+        };
+      }
     }
 
     void Data;

@@ -74,6 +74,10 @@
       questsClaimed: {},
       puzzlesSolved: {},
       pioneerClues: {},
+      formUsage: {},
+      elemUsage: {},
+      formsDiscovered: {},
+      dynamicTitle: '',
     };
   }
 
@@ -105,8 +109,12 @@
           state.questsClaimed = parsed.questsClaimed || {};
           state.puzzlesSolved = parsed.puzzlesSolved || {};
           state.pioneerClues = parsed.pioneerClues || {};
+          state.formUsage = parsed.formUsage || {};
+          state.elemUsage = parsed.elemUsage || {};
+          state.formsDiscovered = parsed.formsDiscovered || {};
           state.v = 2;
           applyLegacyExemption(parsed);
+          state.dynamicTitle = computeDynamicTitle(state);
         }
       }
     } catch (e) {}
@@ -186,6 +194,69 @@
     return vol1Stages.filter(s => Boolean(state.stagesCleared && state.stagesCleared[s.id])).length;
   }
 
+  function pickTopKey(mapObj) {
+    if (!mapObj) return null;
+    let bestK = null, bestV = 0;
+    for (const [k, v] of Object.entries(mapObj)) {
+      if ((v || 0) > bestV) { bestV = v; bestK = k; }
+    }
+    return bestK;
+  }
+
+  function computeDynamicTitle(s) {
+    const src = s || state;
+    const elemMap = { frost:'凝霜', ember:'焚焰', volt:'御雷', tide:'引汐', astral:'破曜' };
+    const formMap = {
+      wuyan:'五言断剑', qiyan:'七言破城', cipai:'词牌行者', yuefu:'乐府歌客',
+      sao:'风骚远征', xiaoling:'小令吟游', taoshu:'套曲主舵', fu:'大赋海手',
+      huiwen:'璇玑客', dingzhen:'顶真执律', jiju:'集句星史', cangtou:'藏头孤舟',
+      gatha:'静默校时官', polyglot:'双碑渡星', log:'航志巡查',
+    };
+    const topElem = pickTopKey(src.elemUsage);
+    const topForm = pickTopKey(src.formUsage);
+    if (!topElem && !topForm) {
+      return (src.totalRuns || 0) >= 1 ? '星海孤舟' : '初航见习官';
+    }
+    const prefix = topElem && elemMap[topElem] ? elemMap[topElem] : '执律';
+    const suffix = topForm && formMap[topForm] ? formMap[topForm] : '航志客';
+    return prefix + '·' + suffix;
+  }
+
+  function getBrokenSlipArchive() {
+    const stageFormHints = {
+      stage_1: { form:'wuyan', badge:'五言初试' },
+      stage_2: { form:'wuyan', badge:'五言补全' },
+      stage_3: { form:'qiyan', badge:'七言双句' },
+      stage_4: { form:'sao', badge:'楚辞问天' },
+      stage_5: { form:'wuyan', badge:'五行总纲' },
+      stage_6: { form:'polyglot', badge:'双语星门' },
+    };
+    return (CFG.STAGES || []).map((st) => {
+      const clue = (state.pioneerClues && state.pioneerClues[st.id]) || null;
+      const cleared = Boolean(state.stagesCleared && state.stagesCleared[st.id]);
+      const collected = Boolean(clue || cleared);
+      const hint = stageFormHints[st.id] || { form:'wuyan', badge:'残简' };
+      const formDef = CFG.verseForm ? CFG.verseForm(hint.form) : null;
+      const fullVerse = st.clueReward ? st.clueReward.verse : st.verse;
+      const redacted = collected
+        ? (clue ? clue.verse : fullVerse)
+        : '＿＿＿＿＿＿ · 尚未收束（通关「' + st.title + '」可译出）';
+      return {
+        stageId: st.id,
+        order: st.order,
+        chapterTitle: st.title,
+        latin: st.latin,
+        verse: st.verse,
+        form: hint.form,
+        formLabel: (formDef && formDef.label) || hint.badge,
+        clueFreq: st.clueReward ? st.clueReward.freq : ('FREQ // 0' + st.order),
+        clueNote: collected && st.clueReward ? st.clueReward.note : '封环静滞干扰中，需亲赴该星章夺回信标波频。',
+        displayVerse: redacted,
+        collected,
+      };
+    });
+  }
+
   function recordRunEnd(game, victory) {
     if (!game) return { earnedEmblems: 0 };
     const sc = CFG.score(game.time || 0, game.kills || 0, game.bossDown || 0);
@@ -194,6 +265,27 @@
     state.totalReactions += (game.reactions || 0);
     state.totalBosses += (game.bossDown || 0);
     state.bestScore = Math.max(state.bestScore || 0, sc);
+
+    state.formUsage = state.formUsage || {};
+    state.elemUsage = state.elemUsage || {};
+    state.formsDiscovered = state.formsDiscovered || {};
+    if (Array.isArray(game.frames)) {
+      for (const f of game.frames) {
+        const c = f && f.cache;
+        if (!c || !c.ready) continue;
+        const w = Math.max(1, f.fires || 1);
+        if (c.formDef && c.formDef.id) {
+          state.formUsage[c.formDef.id] = (state.formUsage[c.formDef.id] || 0) + w;
+          state.formsDiscovered[c.formDef.id] = true;
+        }
+        if (Array.isArray(c.elements)) {
+          for (const elId of c.elements) {
+            state.elemUsage[elId] = (state.elemUsage[elId] || 0) + w;
+          }
+        }
+      }
+    }
+    state.dynamicTitle = computeDynamicTitle(state);
 
     let earned = Math.max(2, Math.floor((game.time || 0) / 18) + (game.bossDown || 0) * 5 + Math.floor((game.reactions || 0) / 4));
     if (game.mode === 'campaign' && game.stageId && victory) {
@@ -238,6 +330,8 @@
     setShipIdentity,
     isEndlessUnlocked,
     clearedVol1Count,
+    computeDynamicTitle,
+    getBrokenSlipArchive,
     recordRunEnd,
     startFrameBonus: () => getTalentLv('startFrame'),
     slotCapBonus:    () => getTalentLv('slotCap'),

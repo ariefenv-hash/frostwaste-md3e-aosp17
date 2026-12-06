@@ -108,6 +108,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
   const UI = FW.UI;
 
   const [codexTab, setCodexTab] = useState<'lore' | 'elements' | 'grammar' | 'world'>('lore');
+  const [verseFormFilter, setVerseFormFilter] = useState<string>('all');
   const [quickIdx, setQuickIdx] = useState<number>(0);
 
   // Puzzle 1: Verse Assembly
@@ -423,25 +424,77 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
             <div className="flex flex-col gap-4">
               {(CFG.VOLUMES || []).map((vol: any) => {
                 if (vol.comingSoon) {
+                  const motifs: any[] = CFG.VOL2_MOTIFS || [];
                   return (
-                    <AospCard
-                      key={vol.id}
-                      variant="outlined"
-                      className="p-4 flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div>
-                        <div className="font-mono-code text-[11px]" style={{ color: 'var(--md-sys-color-tertiary)' }}>
-                          {vol.code} · 后续连载航域预留
+                    <div key={vol.id} className="flex flex-col gap-2.5">
+                      <AospCard
+                        variant="outlined"
+                        className="p-4 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="font-mono-code text-[11px]" style={{ color: 'var(--md-sys-color-tertiary)' }}>
+                            {vol.code} · 动态悬臂机制母题先导（D 层二创设定 · 无静态 Ch 07+ 表）
+                          </div>
+                          <div className="text-[15px] font-semibold mt-0.5">{vol.title}</div>
+                          <div className="text-[12px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                            {vol.latin} — {vol.desc}
+                          </div>
                         </div>
-                        <div className="text-[15px] font-semibold mt-0.5">{vol.title}</div>
-                        <div className="text-[12px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                          {vol.latin} — {vol.desc}
+                        <span className="font-mono-code text-[11px] px-2.5 py-1" style={{ borderRadius: '8px', backgroundColor: 'var(--md-sys-color-surface-container-highest)', color: 'var(--md-sys-color-on-surface-variant)' }}>
+                          {motifs.length} 项动态母题
+                        </span>
+                      </AospCard>
+
+                      {motifs.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                          {motifs.map((m: any) => (
+                            <AospCard
+                              key={m.id}
+                              variant="filled"
+                              className="p-3.5 flex flex-col justify-between gap-2.5"
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[14px] font-semibold" style={{ color: m.color }}>
+                                    {m.name}
+                                  </span>
+                                  <span
+                                    className="px-2 py-0.5 text-[10px] font-mono-code whitespace-nowrap"
+                                    style={{
+                                      borderRadius: '6px',
+                                      backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                                      color: 'var(--md-sys-color-on-surface-variant)',
+                                    }}
+                                  >
+                                    {m.tag}
+                                  </span>
+                                </div>
+                                <div className="font-mono-code text-[10px] mt-0.5" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                                  {m.latin}
+                                </div>
+                                <div className="text-[11px] mt-1.5 leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                                  {m.desc}
+                                </div>
+                              </div>
+                              {snapshot.endlessUnlocked ? (
+                                <AospButton
+                                  variant="tonal"
+                                  size="xs"
+                                  icon={<Play size={12} />}
+                                  onClick={() => UI.start({ mode: 'endless', sectorMotif: m.id })}
+                                >
+                                  以此母题出航无尽
+                                </AospButton>
+                              ) : (
+                                <div className="text-[10px] font-mono-code" style={{ color: 'var(--md-sys-color-outline)' }}>
+                                  通六章破环后可直接携此母题出航
+                                </div>
+                              )}
+                            </AospCard>
+                          ))}
                         </div>
-                      </div>
-                      <span className="font-mono-code text-[11px] px-2.5 py-1" style={{ borderRadius: '8px', backgroundColor: 'var(--md-sys-color-surface-container-highest)', color: 'var(--md-sys-color-on-surface-variant)' }}>
-                        Ch 07+ 航标预埋中
-                      </span>
-                    </AospCard>
+                      )}
+                    </div>
                   );
                 }
 
@@ -709,6 +762,69 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                     </AospCard>
                   );
                 })}
+                {(() => {
+                  const archive: any[] = Meta.getBrokenSlipArchive ? Meta.getBrokenSlipArchive() : [];
+                  const collectedCount = archive.filter((a) => a.collected).length;
+                  const discoveredForms = Object.keys(metaState?.formsDiscovered || {}).length;
+                  const totalForms = Object.keys(CFG.VERSE_FORMS || {}).length;
+                  return archive.length > 0 ? (
+                    <AospCard variant="filled" className="p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <div>
+                          <div className="text-[14px] font-semibold">
+                            断简索引档案 · 现役称号「{snapshot.dynamicTitle || Meta.computeDynamicTitle?.() || '初航见习官'}」
+                          </div>
+                          <div className="text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                            随第一星卷破关收束先驱残句，依据常用元素与诗律体式自动演算第二船号（D 层二创设定）
+                          </div>
+                        </div>
+                        <div className="font-mono-code text-[11px] tabular-nums" style={{ color: 'var(--md-sys-color-primary)' }}>
+                          断简 {collectedCount}/{archive.length} · 体式已演 {discoveredForms}/{totalForms}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {archive.map((entry) => (
+                          <div
+                            key={entry.stageId}
+                            className="p-2.5"
+                            style={{
+                              borderRadius: '10px',
+                              backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                              border: entry.collected
+                                ? '1px solid color-mix(in srgb, var(--md-sys-color-primary) 45%, transparent)'
+                                : '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 40%, transparent)',
+                            }}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[11px] font-mono-code">
+                              <span style={{ color: entry.collected ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-on-surface-variant)' }}>
+                                {entry.clueFreq} · {entry.chapterTitle}
+                              </span>
+                              <span
+                                className="px-1.5 py-0.5 text-[10px]"
+                                style={{
+                                  borderRadius: '6px',
+                                  backgroundColor: 'var(--md-sys-color-surface-container)',
+                                  color: 'var(--md-sys-color-tertiary)',
+                                }}
+                              >
+                                {entry.formLabel}
+                              </span>
+                            </div>
+                            <div
+                              className="font-display text-[13px] font-semibold mt-1"
+                              style={{ color: entry.collected ? 'var(--md-sys-color-on-surface)' : 'var(--md-sys-color-on-surface-variant)' }}
+                            >
+                              {entry.displayVerse}
+                            </div>
+                            <div className="text-[11px] mt-1 leading-snug" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                              {entry.clueNote}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </AospCard>
+                  ) : null;
+                })()}
               </div>
             )}
 
@@ -763,6 +879,110 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                     ))}
                   </div>
                 </AospCard>
+
+                {CFG.ELEM_PHASES && (
+                  <AospCard variant="filled" className="p-3.5 flex flex-col gap-3">
+                    <div>
+                      <div className="text-[14px] font-semibold">
+                        五行纵深相态、同素湮灭与惰性阀（D 层二创设定 · 严守五系十反应不破矩阵）
+                      </div>
+                      <div className="text-[11px] mt-0.5" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                        不增设第 6 系或第 11 反应，仅沿热力学相态、同素正负极与残余微域纵向深化
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {Object.values(CFG.ELEM_PHASES).map((ph: any) => (
+                        <div
+                          key={ph.id}
+                          className="p-2.5"
+                          style={{
+                            borderRadius: '10px',
+                            backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                            border: `1px solid color-mix(in srgb, ${ph.color} 45%, transparent)`,
+                          }}
+                        >
+                          <div className="flex items-center justify-between text-[12px] font-semibold">
+                            <span style={{ color: ph.color }}>
+                              {ph.name} · {ph.label}
+                            </span>
+                            <span className="font-mono-code text-[10px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                              效力 ×{ph.powerMul}
+                            </span>
+                          </div>
+                          <div className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                            {ph.desc}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {CFG.ELEM_POLARITIES && CFG.INERT_SPEC && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div
+                          className="p-2.5"
+                          style={{
+                            borderRadius: '10px',
+                            backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                          }}
+                        >
+                          <div className="flex items-center justify-between text-[12px] font-semibold">
+                            <span style={{ color: CFG.ELEM_POLARITIES.annihilationColor }}>
+                              同素正负极：{CFG.ELEM_POLARITIES.pos} / {CFG.ELEM_POLARITIES.neg} → {CFG.ELEM_POLARITIES.annihilationName}
+                            </span>
+                            <span className="font-mono-code text-[10px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                              ×{CFG.ELEM_POLARITIES.annihilationMult} · +{CFG.ELEM_POLARITIES.annihilationRefund}s
+                            </span>
+                          </div>
+                          <div className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                            {CFG.ELEM_POLARITIES.desc}
+                          </div>
+                        </div>
+                        <div
+                          className="p-2.5"
+                          style={{
+                            borderRadius: '10px',
+                            backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                          }}
+                        >
+                          <div className="flex items-center justify-between text-[12px] font-semibold">
+                            <span style={{ color: 'var(--md-sys-color-tertiary)' }}>
+                              惰性断链安全阀 & 破惰引爆
+                            </span>
+                            <span className="font-mono-code text-[10px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                              {CFG.INERT_SPEC.inertDuration}s / +{Math.round((CFG.INERT_SPEC.shatterRatio || 0.4) * 100)}%
+                            </span>
+                          </div>
+                          <div className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                            {CFG.INERT_SPEC.desc}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {CFG.RESIDUE_SPECS && (
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {Object.values(CFG.RESIDUE_SPECS).map((rs: any) => (
+                          <div
+                            key={rs.id}
+                            className="p-2"
+                            style={{
+                              borderRadius: '8px',
+                              backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                            }}
+                          >
+                            <div className="text-[11px] font-semibold" style={{ color: rs.color }}>
+                              {rs.name} ({rs.life}s)
+                            </div>
+                            <div className="text-[10px] mt-0.5 leading-snug" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                              {rs.desc}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </AospCard>
+                )}
               </div>
             )}
 
@@ -811,37 +1031,156 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                 </AospCard>
 
                 <AospCard variant="filled" className="p-3.5">
-                  <div className="text-[14px] font-semibold mb-2">
-                    多格律诗律与双语铭文（{CFG.EFFECTS.filter((e: any) => e.isVerse).length} 律 · 五言/七言/词牌/楚辞/天文双语）
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {CFG.EFFECTS.filter((e: any) => e.isVerse).map((ef: any) => {
-                      const el = CFG.element(ef.element);
-                      return (
-                        <div key={ef.id} className="p-2.5" style={{ borderRadius: '10px', backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-display text-[14px] font-bold" style={{ color: el?.color }}>
-                              {ef.label}
-                            </span>
-                            {el && (
-                              <span className="text-[11px] font-mono-code tabular-nums whitespace-nowrap" style={{ color: el.color }}>
-                                {ef.meter || '诗律'} · {el.label} · {ef.base}
-                              </span>
-                            )}
+                  {(() => {
+                    const allVerses: any[] = CFG.EFFECTS.filter((e: any) => e.isVerse);
+                    const formMap: Record<string, any> = CFG.VERSE_FORMS || {};
+                    const formKeys = Object.keys(formMap);
+                    const counts: Record<string, number> = {};
+                    for (const v of allVerses) {
+                      const k = v.form || 'wuyan';
+                      counts[k] = (counts[k] || 0) + 1;
+                    }
+                    const shownVerses =
+                      verseFormFilter === 'all'
+                        ? allVerses
+                        : allVerses.filter((v) => (v.form || 'wuyan') === verseFormFilter);
+                    return (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <div className="text-[14px] font-semibold">
+                            多体式诗律与双语铭文（{allVerses.length} 律 · {formKeys.length} 类体式 · D 层二创设定）
                           </div>
-                          {ef.motto && (
-                            <div className="text-[11px] mt-0.5 font-display" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                              「{ef.motto}」
-                            </div>
-                          )}
-                          <div className="text-[11px] mt-1">{ef.desc}</div>
-                          <div className="text-[11px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                            {ef.attr}
-                          </div>
+                          <span className="font-mono-code text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                            显示 {shownVerses.length} / {allVerses.length}
+                          </span>
                         </div>
-                      );
-                    })}
-                  </div>
+
+                        {formKeys.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mb-3">
+                            <button
+                              type="button"
+                              onClick={() => setVerseFormFilter('all')}
+                              className="px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors"
+                              style={{
+                                borderRadius: '8px',
+                                backgroundColor:
+                                  verseFormFilter === 'all'
+                                    ? 'var(--md-sys-color-primary)'
+                                    : 'var(--md-sys-color-surface-container-highest)',
+                                color:
+                                  verseFormFilter === 'all'
+                                    ? 'var(--m3e-on-filled, var(--md-sys-color-on-primary))'
+                                    : 'var(--md-sys-color-on-surface)',
+                                border: '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 50%, transparent)',
+                              }}
+                            >
+                              全部 ({allVerses.length})
+                            </button>
+                            {formKeys.map((fk) => {
+                              const fd = formMap[fk];
+                              const active = verseFormFilter === fk;
+                              const cnt = counts[fk] || 0;
+                              if (cnt === 0) return null;
+                              return (
+                                <button
+                                  key={fk}
+                                  type="button"
+                                  onClick={() => setVerseFormFilter(fk)}
+                                  className="px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors"
+                                  style={{
+                                    borderRadius: '8px',
+                                    backgroundColor: active
+                                      ? 'var(--md-sys-color-primary)'
+                                      : 'var(--md-sys-color-surface-container-highest)',
+                                    color: active
+                                      ? 'var(--m3e-on-filled, var(--md-sys-color-on-primary))'
+                                      : 'var(--md-sys-color-on-surface)',
+                                    border: active
+                                      ? '1px solid var(--md-sys-color-primary)'
+                                      : '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 50%, transparent)',
+                                  }}
+                                >
+                                  {fd.label} ({cnt})
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {verseFormFilter !== 'all' && formMap[verseFormFilter] && (
+                          <div
+                            className="p-2.5 mb-2.5 text-[11px] leading-relaxed"
+                            style={{
+                              borderRadius: '8px',
+                              backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                              color: 'var(--md-sys-color-on-surface-variant)',
+                            }}
+                          >
+                            <span className="font-semibold" style={{ color: 'var(--md-sys-color-primary)' }}>
+                              {formMap[verseFormFilter].full}（{formMap[verseFormFilter].lineSpec}）：
+                            </span>
+                            {formMap[verseFormFilter].desc}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {shownVerses.map((ef: any) => {
+                            const el = CFG.element(ef.element);
+                            const fdef = ef.form && CFG.verseForm ? CFG.verseForm(ef.form) : null;
+                            return (
+                              <div key={ef.id} className="p-2.5" style={{ borderRadius: '10px', backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-display text-[14px] font-bold" style={{ color: el?.color }}>
+                                    {ef.label}
+                                  </span>
+                                  <span className="text-[11px] font-mono-code tabular-nums whitespace-nowrap" style={{ color: el?.color || fdef?.accent }}>
+                                    {fdef ? fdef.label : (ef.meter || '诗律')}
+                                    {el ? ` · ${el.label}` : ''}
+                                    {` · ${ef.base}`}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] font-mono-code">
+                                  {ef.lineRule && (
+                                    <span
+                                      className="px-1.5 py-0.5"
+                                      style={{
+                                        borderRadius: '6px',
+                                        backgroundColor: 'var(--md-sys-color-surface-container)',
+                                        color: 'var(--md-sys-color-on-surface-variant)',
+                                      }}
+                                    >
+                                      格律：{ef.lineRule}
+                                    </span>
+                                  )}
+                                  {ef.readMode && ef.readMode !== 'normal' && (
+                                    <span
+                                      className="px-1.5 py-0.5"
+                                      style={{
+                                        borderRadius: '6px',
+                                        backgroundColor: 'var(--md-sys-color-surface-container)',
+                                        color: 'var(--md-sys-color-primary)',
+                                      }}
+                                    >
+                                      读法：{ef.readMode}
+                                    </span>
+                                  )}
+                                </div>
+                                {ef.motto && (
+                                  <div className="text-[11px] mt-1 font-display" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                                    「{ef.motto}」
+                                  </div>
+                                )}
+                                <div className="text-[11px] mt-1">{ef.desc}</div>
+                                <div className="text-[11px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                                  {ef.attr}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    );
+                  })()}
                 </AospCard>
 
                 <AospCard variant="tonal" className="p-3.5">

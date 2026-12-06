@@ -130,9 +130,48 @@
     return e;
   }
 
+  function resolvePhase(game) {
+    if (!CFG.resolveElemPhase) return null;
+    let biomeIdx = 0;
+    const st = game.stageId && CFG.stageDef ? CFG.stageDef(game.stageId) : null;
+    if (st && typeof st.biomeIndex === 'number') {
+      biomeIdx = st.biomeIndex;
+    } else if (FW.World && FW.World.biomeAt && game.player) {
+      const b = FW.World.biomeAt(game.player.x, game.player.y);
+      const idx = CFG.BIOMES ? CFG.BIOMES.indexOf(b) : -1;
+      if (idx >= 0) biomeIdx = idx;
+    }
+    return CFG.resolveElemPhase(game.elemHeat || 0, biomeIdx);
+  }
+
+  function spawnResidue(game, x, y, elementId, baseDmg) {
+    const spec = CFG.RESIDUE_SPECS && CFG.RESIDUE_SPECS[elementId];
+    if (!spec || !game.zones || game.zones.length >= 28) return;
+    const zLife = spec.life * (game.sectorMotif === 'echo_sector' ? 1.35 : 1);
+    game.zones.push({
+      x, y,
+      r: spec.r,
+      life: zLife,
+      max: zLife,
+      tick: 0,
+      dmg: Math.max(4, baseDmg * spec.dmgRatio),
+      element: elementId,
+      color: spec.color,
+      slow: spec.slow || 0,
+      stun: spec.stun || 0,
+      pullStrength: spec.pull || 0,
+      isResidue: true,
+      noElem: true,
+    });
+  }
+
   function grantShield(game, amt) {
     const p = game.player;
-    const effMul = 1 + ((p.pct && p.pct.shieldEff) || 0);
+    const motifMul = game.sectorMotif === 'mirror_volume' ? 1.30 : 1;
+    const phase = resolvePhase(game);
+    const phaseShieldMul = phase && phase.shieldMul ? phase.shieldMul : 1;
+    const hasPhaseBoost = (game.frames || []).some(f => f.cache && f.cache.ready && f.cache.modifiers && f.cache.modifiers.phaseBoost);
+    const effMul = (1 + ((p.pct && p.pct.shieldEff) || 0)) * motifMul * phaseShieldMul * (hasPhaseBoost ? 1.06 : 1);
     const maxCap = Math.round(CFG.PLAYER.shieldMax * (1 + ((p.pct && p.pct.shieldEff) || 0) * 0.68));
     const before = p.shield;
     p.shield = Math.min(maxCap, p.shield + amt * effMul);
@@ -141,10 +180,13 @@
     return added;
   }
 
-  function applyElement(game, e, elementId, baseDmg) {
+  function applyElement(game, e, elementId, baseDmg, opt) {
     if (!e || e.dead || !elementId) return;
+    opt = opt || {};
     const elem = CFG.element(elementId);
     if (!elem) return;
+
+    game.elemHeat = Math.min(100, (game.elemHeat || 0) + (opt.phaseBoost ? 9 : 6));
 
     if (elementId === 'frost') {
       e.slow = Math.max(e.slow || 0, 2.2);
@@ -160,16 +202,57 @@
       grantShield(game, 1.4);
     }
 
+    const IS = CFG.INERT_SPEC || { inertDuration: 1.1, shieldBonus: 4, shatterRatio: 0.40 };
+    const pol = opt.polarity || '+';
+    if ((e.inertT || 0) > 0) {
+      if (elementId === 'astral' || opt.armorBreak || opt.inertBreaker) {
+        e.inertT = 0;
+        floatText(game, e.x, e.y - e.r - 22, '破惰!', '#FFD678');
+        damageEnemy(game, e, Math.max(8, baseDmg) * (IS.shatterRatio || 0.40), {
+          color: '#FFD678',
+          armorBreak: true,
+        });
+      } else {
+        grantShield(game, IS.shieldBonus || 4);
+      }
+      return;
+    }
+
+    const AP = CFG.ELEM_POLARITIES;
+    if (AP && e.elem && e.elem === elementId && e.elemPol && e.elemPol !== pol && (e.reactCd || 0) <= 0) {
+      const pctReactBonus = 1 + ((game.player.pct && game.player.pct.reactDmg) || 0) * 0.5;
+      const anDmg = Math.max(10, baseDmg) * (AP.annihilationMult || 1.48) * pctReactBonus;
+      e.elem = null;
+      e.elemPol = null;
+      e.elemT = 0;
+      e.reactCd = 0.38;
+      e.inertT = opt.inertBreaker ? 0 : (IS.inertDuration || 1.1);
+      for (const f of game.frames || []) {
+        if (f.cache && f.cache.ready && f.cache.cond.kind === 'clock') {
+          f.clock += AP.annihilationRefund || 0.30;
+        }
+      }
+      ring(game, e.x, e.y, { r0: 6, r1: 86, life: 0.36, color: AP.annihilationColor || '#FFE8B8', width: 2.6 });
+      floatText(game, e.x, e.y - e.r - 18, (AP.annihilationName || '湮灭') + '!', AP.annihilationColor || '#FFE8B8');
+      spawnResidue(game, e.x, e.y, elementId, Math.max(8, baseDmg));
+      Effects.emit(game, 'react', { reaction: { id: 'annihilation', name: AP.annihilationName || '湮灭' }, enemy: e });
+      damageEnemy(game, e, anDmg, { color: AP.annihilationColor || '#FFE8B8', armorBreak: true });
+      return;
+    }
+
     if (e.elem && e.elem !== elementId && (e.reactCd || 0) <= 0) {
       const rx = CFG.reactionBetween(e.elem, elementId);
       e.elem = null;
+      e.elemPol = null;
       e.elemT = 0;
       e.reactCd = 0.38;
+      e.inertT = opt.inertBreaker ? 0 : (IS.inertDuration || 1.1) * 0.65;
       if (e.adaptElem) {
         e.adaptElem = null;
         e.adaptStreak = 0;
         floatText(game, e.x, e.y - e.r - 30, '破除适应膜!', '#FFD678');
       }
+      spawnResidue(game, e.x, e.y, elementId, Math.max(8, baseDmg));
       if (rx) {
         game.reactions = (game.reactions || 0) + 1;
         game.nodeReactions = (game.nodeReactions || 0) + 1;
@@ -264,7 +347,8 @@
           }
           case 'steammist': {
             if (game.zones && game.zones.length < 28) {
-              game.zones.push({ x:e.x, y:e.y, r:88, life:3.0, max:3.0, tick:0, dmg:rxDmg * 0.32, element:'ember', color: rx.color });
+              const zLife = 3.0 * (game.sectorMotif === 'echo_sector' ? 1.35 : 1);
+              game.zones.push({ x:e.x, y:e.y, r:88, life:zLife, max:zLife, tick:0, dmg:rxDmg * 0.32, element:'ember', color: rx.color });
             }
             game.player.hp = Math.min(game.player.hpMax, game.player.hp + 4);
             grantShield(game, 4);
@@ -288,6 +372,7 @@
     }
 
     e.elem = elementId;
+    e.elemPol = pol;
     e.elemT = 4.5;
   }
 
@@ -298,6 +383,9 @@
       r: opt.r || 4, pierce: opt.pierce || 0, life: opt.life || 1.5,
       color: opt.color || '#a8e6ff', rule: !!opt.rule, hits: new Set(),
       element: opt.element || null,
+      polarity: opt.polarity || '+',
+      phaseBoost: !!opt.phaseBoost,
+      inertBreaker: !!opt.inertBreaker,
       rangeDamageBonus: opt.rangeDamageBonus || 0,
       shieldLeech: opt.shieldLeech || 0,
       forceCrit: !!opt.forceCrit,
@@ -337,10 +425,15 @@
     }
 
     const pct = game.player && game.player.pct ? game.player.pct : {};
-    const critChance = (pct.critRate || 0) + (opt.element === 'astral' ? 0.22 : 0);
+    const critChance = (pct.critRate || 0) + (opt.element === 'astral' ? 0.22 : 0) + (opt.bilingualCrit ? 0.14 : 0);
     if (opt.forceCrit || (critChance > 0 && game.rng.next() < critChance)) {
-      finalDmg *= 1.55 + (pct.critDmg || 0);
+      const biBonus = (game.sectorMotif === 'bilingual_beacon' && (opt.element === 'astral' || opt.bilingualCrit)) ? 0.25 : 0;
+      finalDmg *= 1.55 + (pct.critDmg || 0) + biBonus;
       Effects.emit(game, 'crit', { enemy: e });
+      if (game.sectorMotif === 'bilingual_beacon') {
+        game.bilingualCritCount = (game.bilingualCritCount || 0) + 1;
+        if (game.bilingualCritCount % 5 === 0) game.crystals = (game.crystals || 0) + 1;
+      }
     }
     e.hp -= finalDmg;
     e.hitFlash = 0.20;
@@ -348,7 +441,7 @@
     fx(game, e.x, e.y, { vx:(Math.random()-0.5)*90, vy:(Math.random()-0.5)*90,
       life:0.3, r:2.2, color: opt.color || '#cdefff' });
     if (!FW.reduced) floatText(game, e.x, e.y - e.r - 4, String(Math.round(finalDmg)), opt.color || '#dcefff');
-    if (opt.element && e.hp > 0) applyElement(game, e, opt.element, finalDmg);
+    if (opt.element && e.hp > 0) applyElement(game, e, opt.element, finalDmg, opt);
     if (e.hp <= 0) killEnemy(game, e);
   }
 
@@ -769,6 +862,8 @@
       }
     }
 
+    game.elemHeat = Math.max(0, (game.elemHeat || 0) - dt * 5.5);
+
     /* ---- 敌人 AI ---- */
     for (const e of game.enemies) {
       if (e.dead) continue;
@@ -777,7 +872,8 @@
       e.stunT = Math.max(0, (e.stunT || 0) - dt);
       e.fragileT = Math.max(0, (e.fragileT || 0) - dt);
       e.reactCd = Math.max(0, (e.reactCd || 0) - dt);
-      if (e.elemT > 0) { e.elemT -= dt; if (e.elemT <= 0) e.elem = null; }
+      e.inertT = Math.max(0, (e.inertT || 0) - dt);
+      if (e.elemT > 0) { e.elemT -= dt; if (e.elemT <= 0) { e.elem = null; e.elemPol = null; } }
       if (e.burnT > 0) {
         e.burnT -= dt;
         e.burnAcc = (e.burnAcc || 0) + dt;
@@ -799,7 +895,8 @@
         e.shootCd -= dt;
         if (e.shootCd <= 0 && d < e.range * D.rangeMul) {
           e.shootCd = D.shootCd;
-          game.ebullets.push({ x:e.x, y:e.y, vx:nx*D.bulletSpeed, vy:ny*D.bulletSpeed,
+          const bSpd = D.bulletSpeed * (game.sectorMotif === 'mirror_volume' ? 1.15 : 1);
+          game.ebullets.push({ x:e.x, y:e.y, vx:nx*bSpd, vy:ny*bSpd,
             dmg:e.dmg*D.bulletDmgMul, r:5, life:D.bulletLife });
         }
       }
@@ -867,6 +964,9 @@
           damageEnemy(game, e, hitDmg, {
             color: b.color || (b.rule ? '#f0b47a' : '#cdefff'),
             element: b.element,
+            polarity: b.polarity,
+            phaseBoost: b.phaseBoost,
+            inertBreaker: b.inertBreaker,
             shieldLeech: b.shieldLeech || 0,
             forceCrit: b.forceCrit,
             armorBreak: b.armorBreak,
@@ -901,8 +1001,12 @@
           z.tick -= 0.45;
           for (const e of game.enemies) {
             if (!e.dead && (e.x - z.x) ** 2 + (e.y - z.y) ** 2 < z.r * z.r) {
-              if (z.element === 'volt') e.stunT = Math.max(e.stunT || 0, 0.28);
-              damageEnemy(game, e, z.dmg, { color: z.color || '#FF9A62', element: z.element || 'ember' });
+              if (z.element === 'volt' || z.stun) e.stunT = Math.max(e.stunT || 0, z.stun || 0.28);
+              if (z.slow) e.slow = Math.max(e.slow || 0, z.slow);
+              damageEnemy(game, e, z.dmg, {
+                color: z.color || '#FF9A62',
+                element: z.noElem ? null : (z.element || 'ember'),
+              });
             }
           }
         }
@@ -1236,6 +1340,14 @@
       ctx.setLineDash([]);
     }
 
+    if ((e.inertT || 0) > 0) {
+      ctx.strokeStyle = A('#8B98A5', 0.72);
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.42, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     if (e.elem) {
       const elDef = CFG.element(e.elem);
       if (elDef) {
@@ -1379,7 +1491,9 @@
         ctx.fillStyle = A(z.color || '#FF9A62', 0.14 * k);
         ctx.beginPath(); ctx.arc(z.x + ox, z.y + oy, z.r, 0, TAU); ctx.fill();
         ctx.strokeStyle = A(z.color || '#FF9A62', 0.45 * k); ctx.lineWidth = 1.5;
+        if (z.isResidue) ctx.setLineDash([4, 4]);
         ctx.stroke();
+        if (z.isResidue) ctx.setLineDash([]);
       }
     }
 

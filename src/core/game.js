@@ -6,6 +6,7 @@
   const G = {
     time: 0, started: false, over: false, victory: false, paused: true, modal: 'start',
     mode: 'campaign', stageId: null, stageTargetTime: 0, stageMod: null, stageBossSpawned: false,
+    sectorMotif: null, sectorMotifTimer: 0, lastVerseForm: null, bilingualCritCount: 0, elemHeat: 0,
     nodeIndex: 0, curNode: null, nodeTime: 0, nodeKills: 0, nodeReactions: 0, editCount: 0,
     nodeTransition: null,
     tutorialStep: 0, tutorialSkipped: false,
@@ -52,6 +53,9 @@
       v: 3, time: G.time, rngState: G.rng.state,
       mode: G.mode, stageId: G.stageId, stageTargetTime: G.stageTargetTime,
       stageBossSpawned: G.stageBossSpawned,
+      sectorMotif: G.sectorMotif || null,
+      sectorMotifTimer: G.sectorMotifTimer || 0,
+      elemHeat: G.elemHeat || 0,
       nodeIndex: G.nodeIndex || 0, nodeTime: G.nodeTime || 0,
       nodeKills: G.nodeKills || 0, nodeReactions: G.nodeReactions || 0,
       editCount: G.editCount || 0,
@@ -113,6 +117,11 @@
     G.stageTargetTime = s.stageTargetTime || 0;
     G.stageBossSpawned = !!s.stageBossSpawned;
     G.stageMod = computeStageMod(G.mode, G.stageId);
+    G.sectorMotif = G.mode === 'endless' ? (s.sectorMotif || (CFG.VOL2_MOTIFS && CFG.VOL2_MOTIFS[0]?.id) || null) : null;
+    G.sectorMotifTimer = s.sectorMotifTimer || 0;
+    G.elemHeat = s.elemHeat || 0;
+    G.lastVerseForm = null;
+    G.bilingualCritCount = 0;
     G.nodeIndex = s.nodeIndex || 0;
     G.nodeTime = s.nodeTime || 0;
     G.nodeKills = s.nodeKills || 0;
@@ -583,6 +592,16 @@
     G.stageTargetTime = st ? st.duration : 0;
     G.stageBossSpawned = false;
     G.stageMod = computeStageMod(G.mode, G.stageId);
+    if (G.mode === 'endless' && CFG.VOL2_MOTIFS && CFG.VOL2_MOTIFS.length) {
+      const explicit = opt.sectorMotif && CFG.vol2Motif && CFG.vol2Motif(opt.sectorMotif);
+      G.sectorMotif = explicit ? explicit.id : G.rng.pick(CFG.VOL2_MOTIFS).id;
+    } else {
+      G.sectorMotif = null;
+    }
+    G.sectorMotifTimer = 0;
+    G.elemHeat = 0;
+    G.lastVerseForm = null;
+    G.bilingualCritCount = 0;
 
     G.time = 0; G.kills = 0; G.bossDown = 0; G.bossK = 0; G.bossAlive = 0; G.reactions = 0;
     G.nodeIndex = 0; G.curNode = null; G.nodeTime = 0; G.nodeKills = 0; G.nodeReactions = 0; G.editCount = 0;
@@ -622,8 +641,12 @@
       G.startNode(0, false);
     }
     G.checkAutopilotFromFrames();
+    const activeMotif = G.sectorMotif && CFG.vol2Motif ? CFG.vol2Motif(G.sectorMotif) : null;
+    if (activeMotif && !G.commBar) {
+      G.commBar = { text: `悬臂母题【${activeMotif.name}】：${activeMotif.desc}`, tone: 'info', timer: 7.5 };
+    }
     UI.renderOverlay(G); UI.hud(G, true);
-    UI.pushLog(st ? `开启星章「${st.title}」 · 预配 ${G.frames.length} 条航律底座` : '驶入无尽星海 · 按 E 自由组合多块语法', 'ok');
+    UI.pushLog(st ? `开启星章「${st.title}」 · 预配 ${G.frames.length} 条航律底座` : `驶入无尽星海${activeMotif ? ' · 母题「' + activeMotif.name + '」' : ''} · 按 E 自由组合多块语法`, 'ok');
     Audio.unlock();
     G.save();
     return true;
@@ -1472,6 +1495,18 @@
       Ent.update(G, dt);
       Effects.tick(G, dt);
       stepNodeLogic(dt);
+      if (G.mode === 'endless' && CFG.VOL2_MOTIFS && CFG.VOL2_MOTIFS.length) {
+        G.sectorMotifTimer = (G.sectorMotifTimer || 0) + dt;
+        if (G.sectorMotifTimer >= 75) {
+          G.sectorMotifTimer = 0;
+          const curIdx = CFG.VOL2_MOTIFS.findIndex(m => m.id === G.sectorMotif);
+          const nxt = CFG.VOL2_MOTIFS[(curIdx + 1) % CFG.VOL2_MOTIFS.length];
+          G.sectorMotif = nxt.id;
+          G.commBar = { text: `星区母题轮转【${nxt.name}】：${nxt.desc}`, tone: 'info', timer: 7.5 };
+          UI.toast(`星区母题切换 · ${nxt.name}`, 'ok');
+          UI.pushLog(`悬臂母题轮转至「${nxt.name} (${nxt.tag})」`, 'rule');
+        }
+      }
 
       G.saveAcc += dt;
       if (G.saveAcc >= 5) { G.saveAcc = 0; G.save(); }

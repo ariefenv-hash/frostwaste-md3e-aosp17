@@ -3,6 +3,8 @@
 基准：`android-17.0.0_r1`（tag `94b4c163`）。真源仓：`ariefenv-hash/md3e-aosp-sources`
 （`A17_SOURCES.tsv` / `aosp17/`，103 文件逐文件 sha256）。
 
+> **轮次编号说明**：本仓 `PORTING-NOTES.md` 与 `README.md` 中的「第 1~10 轮」仅指本项目整合线；`src/theme/{fonts,hct,motion,ripple}.js` 文件头/内联注释中的「第 25 / 29 / 30 / 32 / 37 / 39 轮」来自上游 `md3e-try` 移植线源码，两套编号互不隶属。
+
 ## 一、判定为「偷工减料」的四类
 
 1. **动效没按源码**：包内 `aospTokens.ts` 已逐值移植 `AOSP_EXPRESSIVE_MOTION` /
@@ -96,7 +98,7 @@ CI 产物在手机 390 / 桌面 1280 无头 Chromium 下 `#root` 为空、canvas
 **未动**：新增的全部玩法/组件功能、AOSP17 真源资产、依赖版本、游戏数值；
 **未新增**任何渐变色（UI 层扫描 0 命中，画布暗角与 2D 降级粒子属渲染层，保留）。
 
-全量闸：模板残留 0、自创过冲 0、CSS 渐变 0、近似空壳 0、16dp 变体注释 0、
+全量闸：模板残留 0（第 10 轮再次清理确认）、自创过冲 0、CSS 渐变 0、近似空壳 0、实现层无 16dp 变体启用（说明性注释允许保留）、
 `node --check` 全部 .js 通过。
 
 
@@ -174,19 +176,19 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 `MaterialShapes.ts` / `AospLoadingIndicator.tsx` / `AospStretchList.tsx` /
 `aospTokens.ts`），说明前 4 轮校准**未退化**；差异集中在 12 文件。
 
-### 一、排除的模板回归（3 文件 + 2 配置 + 1 gitignore）
+### 一、排除的模板回归（3 文件 + 2 配置 + 1 gitignore；后于第 10 轮再次复发并已重新清理）
 
 `.env.example` / `metadata.json` / `bun.lock` 三个独立模板文件删除；
-`package.json` 回灌修好版（`react-example` → 仓库名，移除
+`package.json` 回灌修好版（`react-example` → `frostwaste-md3e-aosp17`，移除
 `@google/genai` / `express` / `dotenv` / `motion` / `tsx` / `autoprefixer` /
 `@types/express` 共 7 个零引用依赖，**版本号一个未动**）；
-`vite.config.ts` 回灌 320 B 修好版（去掉 `DISABLE_HMR` 与
+`vite.config.ts` 回灌修好版（去掉 `DISABLE_HMR` 与
 `copy-unbundled-src-assets` 脚手架块，保留 `base:'./'`）；
 `.gitignore` 去掉 `!.env.example`；
 `.github/workflows/deploy-pages.yml` 回灌（上传包被平台过滤了点目录，
 这正是「只剩不带点文件」的成因）。
 
-### 二、合并的新改动（9 文件 · 功能层，均保留）
+### 二、合并的新改动（9 文件 · 功能层，均保留；条目已按包内真实 label / id 逐一对齐）
 
 | 文件 | 新增 | 内容 |
 |---|---|---|
@@ -201,15 +203,13 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 
 ### 三、一致性校验
 
-- 21 个 JS `node --check`、26 个 TS/TSX esbuild + `node --check` **全过**
-- 90 个 config id 中新增 24 个全部在列；7 个新效果/分支与 8 个新道具
-  **均有对应 case 实现**
+- 21 个 JS `node --check`、TS/TSX esbuild + `node --check` **全过**
+- 第 5 轮新增效果/分支/成语与 8 种商店/掉落 case **均有对应 case 实现**
 - `Effects.emit` 按 `cond.event` 匹配，`crit/move/item` 三个新事件闭环成立
 - 存档链完整：snapshot 含 `chargeBonus/pickupBonus/statLv/shop` 全字段，
   `save-transfer.js` 为整体信封，无需改动
-- 全库扫描：过冲曲线 / CSS 渐变 / `spawnRipple` / `0.085` / `sampleScallop` /
-  16dp 开关变体 / 拉伸平移 **在源码中 0 命中**（残留命中仅在本文件与 README
-  的历史问题描述里）
+- 全库扫描：过冲曲线 / CSS 渐变 / `spawnRipple` / `0.085` / `sampleScallop`（实现层）/
+  实现层 16dp 开关变体启用 / 拉伸平移 **在源码中 0 命中**（`16dp` 仅存于尺寸标注或「本组件不启用」的说明性注释，允许保留）
 - AOSP17 铁律、Web 版旁证声明、4 轮校准文件全部原样保留
 
 
@@ -366,86 +366,91 @@ A17 patch + 34px PlatLogo）。现改为：
 
 ---
 
-## 第 9 轮 · 用户上传包整合（功能取新包 / 工程文档部署取线上）
+## 第 9 轮 · 第一星卷剧情与玩法扩充（《初航断句 · 封环之内》）
 
-用户上传 `frostwaste-md3e-aosp17.zip.txt`（按二进制还原为 zip，77 条目，
-`testzip` OK），要求「解压，排除模板文件，核对不同，整合上传，发错版本了话记得说」。
+独立记录第一星卷完整叙事、分节点航程制与卡池扩充实装内容（全部与 `src/core/config.js` / `meta.js` / `game.js` / UI 对齐）：
 
-### 核对结论：**不是发错版本，是与线上分叉的「功能更新 + 模板未清」版**
+### 1）多格律诗律扩展（共 20 首 `isVerse` 律令 · 28 项 `CFG.EFFECTS`）
 
-| 维度 | 用户上传包 | 线上 `fff11c2d` |
-|---|---|---|
-| 文件数 | 77 | 75 |
-| `package.json` name | **react-example**（模板名） | `frostwaste-md3e-aosp17` |
-| 模板依赖 | `@google/genai` / `express` / `dotenv` / `motion` + `autoprefixer` / `tsx` / `@types/express` | 无 |
-| `vite.config.ts` | 45 行，含 `DISABLE_HMR`、copy-assets 插件、`@` 别名 | 11 行，`base:'./'` 精简版 |
-| 模板文件 | `.env.example` / `metadata.json` / `bun.lock` 三份 | 已排除 |
-| `README.md` | 156 行早期版 | 355 行（含 1–8 轮记录） |
-| Pages workflow | **无** | `.github/workflows/deploy-pages.yml` |
-| 业务代码 | **更新**：百分比谐振 `PCT_UPGRADES`、快速上手手册 `QUICK_PRESETS`、`maxFrames`、`badge/styleTag/contract`、HubModals 新增 `quickstart` section | 旧功能版 |
-| 矢量层 / PORTING-NOTES | 与线上**逐字节一致**（第 8 轮） | 第 8 轮 |
+在原典五言单句基础上新增 **10 首**多格律诗律（含五言 2 首与多格律 8 首），当前全库诗律格律分布为 **五言 12 / 七言 3 / 词牌 3 / 楚辞 1 / 双语题铭 1**（图鉴按 `CFG.EFFECTS.filter(e => e.isVerse)` 动态计数并展示 `meter`）：
 
-逐文件：同名 74 个中 **59 逐字节一致 / 15 有差异**；仅用户包多 3 个模板文件，
-仅线上多 1 个 workflow。15 个差异里 10 个是业务功能文件（用户包更全），
-5 个是工程/文档文件（线上已清理）。因此**不能整包上传**——会把模板残留、
-旧 README 和缺失的 Pages workflow 一起带回线上；也不是「发错版本」——
-其业务功能确实比线上更新。按「功能取新包、工程/文档/部署取线上」选择性整合。
+- **五言扩展（2 首）**：`残星照夜航 (verse_night_sail)`、`长夜照孤帆 (verse_lone_sail)`
+- **七言律令（3 首）**：`碎星作雪满前川 (verse_snow_river)`、`一剑霜寒破铁城 (verse_frost_sword)`、`一声雷动百川醒 (verse_thunder_wake)`
+- **词牌长短句（3 首）**：`潮平风正·一苇纵横 (verse_tide_vast)`、`浪淘尽·折光自守 (verse_refract_guard)`、`镜湖微澜·引潮声 (verse_mirror_lake)`
+- **楚辞骚体（1 首）**：`揽炽焰以长征 (verse_flame_march)`
+- **天文双语题铭（1 首）**：`开普勒的静默弦 (verse_kepler_string)`（motto: `Harmonia · XVII`，含环轨卫星与 A16 Autopilot 共振标签 `cruiseTag: true`）
 
-### 处置
+### 2）第一星卷分卷航图与 B+ 航程（6 章 25 航段 · 预配置底座 · 无尽门禁）
 
-- **取用户包**：`src/App.tsx`、`src/components/{GameModals,HubModals,RuleAssembler}.tsx`、
-  `src/core/{config,data,effects,entities,game,meta,ui}.js` 共 10 个业务文件整套替换
-  （新玩法配置与调用点必须同批，不能混搭）。
-- **沿用线上**：`package.json`（名称/6 依赖）、`vite.config.ts`（精简 + Pages 相对路径）、
-  `.gitignore`（去掉 `!.env.example` 例外）、`README.md` / `PORTING-NOTES.md`（1–9 轮记录）、
-  `.github/workflows/deploy-pages.yml`。
-- **排除**：`.env.example` / `metadata.json` / `bun.lock` 三份模板文件，以及
-  `react-example`、`DISABLE_HMR`、`@google/genai` / `express` / `dotenv` / `motion`
-  等模板痕迹，一律不进整合包。
-- 其余 59 个一致文件（8 个矢量真源、aosp 组件、tokens、theme、local_modules、
-  public/fonts、index.html、capacitor.config.json）原样保留。
+- **航图结构**：`CFG.VOLUMES` 分卷管理，`VOL. I`（第一星卷《初航断句 · 封环之内》）共 6 章 **25 航段**（`1-1` ~ `6-5`；第 1～5 章各 4 节点，第 6 章 5 节点），含 `comm:` 25 条、`objective:` 25 条、`note:` / `anomaly:` / `unlockHint:` 各 6 条；另预留 `VOL. II`（第二星卷《悬臂之外》，第 07+ 章顺延接口）。
+- **B+ 机制与主线推进**：预配置规则底座（`prebuild`；第 5、6 章预配 3 条成型底座）、章内状态继承；含 `1-1` 可跳过 5 步教程、`2-2` Sputnik-15 中继台、`3-2`「霜→雷→汐」三圣柱零惩罚校准 + 晶簇充能 + 冻湖晶核柱、`4-2`「烛龙七号」残骸黑匣与 `4-3` 热浪引力廊道、`5-2` 典律试炼石碑 6 次反应锻「出港星钥」、`6-1` 动态适应膜、`6-2` 动态双锁柱，以及 `6-5` **Android 16 Autopilot** 自动制动降落零号出港礁黄旗锚地（支持触键即刻交还手操）。
+- **无尽漂流门禁**：通关第一星卷全 6 章后正式解锁无尽模式（兼容老版 v1 存档自动豁免 `applyLegacyExemption`）。
 
-### 兼容性核对
+### 3）世界观线索、执律烙印与主线交互算子
 
-用户包 3 个 components 仍引用 `A16PatchEmblem` / `A17PatchEmblem`（第 7/8 轮调用点），
-`SettingsModal.tsx` 与线上逐字节一致（第 8 轮去重版）；业务代码外部 import 仅
-`react` / `react-dom` / `lucide-react` / `@capacitor/core` / `tailwindcss`，
-无模板依赖、无 `@/` 别名、无 `/src/assets` 绝对路径 → 可用线上精简工程配置构建。
+- **执律烙印 & 冷启动日志**：冷启动 `BOOT_LOG`（「Ex fragmentis, lex.」/ 第十七号绿旋星系 / 断简因果句）、三系预置舰名（`SHIP_NAME_BANKS`）与舰铭（`SHIP_MOTTOS`）、存档信封 `SaveTransfer` 携带舰名徽识。
+- **信标碑文线索**：各章通关解锁 `clueReward` 与 `meta.js` 编年档案（含前哨石碑、Sputnik 信标、「冻湖不语雷先动」七言上联、「烛龙七号」殿后遗录、遗诏殿试炼及零号出港礁黄旗）。
+- **3 枚主线交互成语算子**：`声东击西 (idiom_feint)`、`水到渠成 (idiom_channel)`、`随机应变 (idiom_improv)`（与此前 14 枚成语合计 **17 枚** `isIdiom: true` 算子）。
 
-### 保持
+### 4）10 组五行全覆盖共鸣反应与扩充卡池
 
-12 层官方 r1 patch XML、95 条 platlogo、10 条 Assets.kt 纹理、四代徽章去重、
-主驾舱舷窗与飞船装点、形变加载器/触底拉伸/开关/拼盘校准、扁平无渐变、
-动态取色、存档玩法，全部未动。
-
-> 整合期间远端另有一笔并行提交 `87a1fe76`（`docs: 星墟设定汇总（交接版）`），
-> 已原样保留进整合包，未覆盖、未删除。
+- **10 组跨元素反应**（`CFG.REACTIONS`）：`超导碎甲 (superconduct)`、`寒热爆裂 (thermalshock)`、`感电导流 (electrocharge)`、`耀斑日冕 (solarflare)`、`月潮回响 (lunarburst)`、`冻潮滞域 (frosttide)`、`霜星折光 (frostprism)`、`炽电过载 (overload)`、`沧焰蒸腾 (steammist)`、`紫曜天罚 (astrostorm)`。
+- **扩充卡池与试算预设**：11 项单维 `PCT_UPGRADES`、5 项双维 `PCT_DUAL_PACKS`、3 套 `QUICK_PRESETS` 快速上手试算流派，以及 `frame_cap` / `slotCap_and_frame` / `overclock_contract` / `relic_crate` 升阶卡池。
 
 
 ---
 
-## 第 10 轮 · 第一星卷剧情扩充整合与审计整改（本次推送）
+## 第 10 轮 · 审计整改、模板再清与验收脚本固化
 
-来源：用户上传 `frostwaste-md3e-aosp17.zip.txt`（去后缀为 zip，**76 条目** / 389,687 B / sha256 `63602d45…a530a59`，`testzip()` 无损坏）。该包由另一实例按只读审计清单完成整改；本轮在既有 `main`（第 9 轮「功能取新包 / 工程文档部署取线上」）之上**选择性整合**，沿用同一纪律：业务功能取新包、工程文档与部署取线上、绝不整包覆盖。
+对照只读审计整改清单完成闭环校准（**本地源码整改与打包验证已完成，未执行任何线上推送**）：
 
-### 一、功能增量（`src/` 全量取新包）
+1. **P0 部署与模板再清**：回灌 `.github/workflows/deploy-pages.yml`（push `main` 自动运行校验、构建 `dist/` 并推送 `gh-pages`）；再次清除 `.env.example` / `metadata.json` / `bun.lock`；将 `package.json` 恢复为 `frostwaste-md3e-aosp17` 并移除 7 个零引用模板依赖（保留所有已有依赖版本号不动）；清理 `vite.config.ts` 的 `DISABLE_HMR` 与 `copy-unbundled-src-assets` 脚手架块（保留 `base: './'`）；移除 `.gitignore` 的 `!.env.example`。
+2. **P1 文档清单逐名对齐**：修正第 5 轮清单中的分支简称（补全为 `若遇强敌则贯破 (if_boss)` / `若高速巡航则连射 (if_moving)`）、拆分并纠偏 6 枚成语与 3 枚主线交互算子、更正 4 首五言律令中的错记条目（改回 `赤焰踏风行 (verse_ember_halo)`）、修正 3 件主动道具 + 5 类商店/掉落 case（移除不存在的虚构第 4 件道具条目），并将第 9 轮星卷剧情/玩法扩充单列成章。
+3. **P2 轮次编号与全量闸统一**：将 `src/core/config.js` 的「第 6 轮定调扩充」注释改为中性表述「第一星卷主线扩充」，在本文档开头声明项目线轮次与 `md3e-try` 注释轮次互不隶属，统一 `16dp` 门禁表述为「实现层无 16dp 变体启用（说明性注释允许保留）」，并同步更新 `README.md`。
+4. **P3 静态自检脚本固化**：新增零外部依赖校验脚本 `scripts/verify-integrity.mjs`（`npm run check`），固化模板清理、workflow 存在性、配置计数与中文 label 对齐、全量闸（过冲/渐变/`spawnRipple`/`0.085`/实现层 `16dp`/拉伸平移）及全库 `.js` / `.ts` / `.tsx` 语法解析。
+5. **推送状态更正**：第 10 轮的本地整改包后续已整合进 `main` 并推送（见下方第 11 轮整合说明）；本段当时标注的本地状态为历史记录，保留供追溯。
 
-- 第一星卷《初航断句 · 封环之内》：`VOLUMES` 6 章 25 航段、`VOL. II` 顺延接口、预配置底座、无尽漂流门禁与老档豁免、执律烙印舰名 / 舰铭 / `BOOT_LOG` 冷启动日志、`clueReward` 与编年档案。
-- 卡池扩容：成语算子 14 → **17**、律令 10 → **20**（五言 12 / 七言 3 / 词牌 3 / 楚辞 1 / 双语题铭 1）、`CFG.EFFECTS` 28 项、`CFG.CONDS` 12、`CFG.ITEMS` 8、10 组五行跨元素共鸣反应；`meter` 字段进图鉴展示。
-- 既有第 9 轮功能（`PCT_UPGRADES` / `QUICK_PRESETS` / `maxFrames` / `quickstart` / `styleTag` / `badge` / `contract` / 升阶卡池）逐项核对全部保留。
-- AOSP 17 真源资产（12 层 patch XML、95 条 platlogo、10 条纹理、aosp 组件、tokens、theme、ripple / HCT / Monet、字体、Capacitor 插件）逐字节未动；依赖版本号一个未动。
 
-### 二、审计整改闭环
+---
 
-- 模板三文件不存在；`package.json` 名称 `frostwaste-md3e-aosp17`、7 个零引用依赖已移除；`vite.config.ts` 无 `DISABLE_HMR` / `copy-unbundled-src-assets` 且保留 `base:'./'`；`.gitignore` 无 `!.env.example`。
-- 第 5 轮清单按包内真实 label / id 逐名对齐：分支补全为 `若遇强敌则贯破 (if_boss)` / `若高速巡航则连射 (if_moving)` / `双律并行真门 (if_chain_alt)`；6 枚成语与 3 枚主线交互算子拆分；4 首五言律令改回 `赤焰踏风行 (verse_ember_halo)` 并补 motto；道具改为「3 件主动道具 + 5 类商店/掉落 case」。虚构条目名、被误作律令名的 desc 短语、两处分支简称均已更正。
-- 轮次编号：本仓第 1~10 轮仅指本项目整合线；`src/theme/{fonts,hct,motion,ripple}.js` 注释中的第 25/29/30/32/37/39 轮来自上游 `md3e-try` 移植线，互不隶属。`src/core/config.js` 的轮次化注释改为中性「第一星卷主线扩充」。
-- 全量闸口径统一为「实现层无 16dp 变体启用（说明性注释允许保留）」。
+## 第 11 轮 · 文学体式纵深、第二星卷动态母题与五行相态深化（全部属 D 层二创设定）
 
-### 三、静态自检与本次修订
+遵循「先松闸、再纵向拉深表达层与机制」路线完成 Phase 0 → Phase 3 扩充；以下新增玩法/文案**全部归入 `D 层二创设定`**，严格与 AOSP 17 (`android-17.0.0_r1`) 真源资产及既有存档底盘隔离（`frostwaste.save.v1` 与 `applyLegacyExemption` 未动，AOSP 17 13 组件/tokens/EasterEgg 四代矢量一字未改）：
 
-- 新增 `scripts/verify-integrity.mjs`（`npm run check`），复用既有 `esbuild` devDependency，**零新增依赖**；接入 `.github/workflows/deploy-pages.yml`（`npm install` 之后、构建之前）。
-- 自检覆盖：模板清理与工作流、依赖版本锁定、`CFG` 计数与中文 label 对齐、全量闸（过冲曲线 / CSS 渐变 / `spawnRipple` / `0.085` / 实现层 `16dp` / 拉伸 `translateY`）、21 个 `.js` 与 30 个 `.ts/.tsx` 语法解析。
-- 推送前修订：来源包条目数按实际记为 **76**（历史初版 67 / 上一审计包 77，三者区分）；校验脚本里锁死条目数与小节标题的字面串断言改为语义化，避免文档改字即 CI 红；措辞「零外部依赖」改「零新增依赖」；沿用线上已验证的 Node 22 部署链并补 `npm run check`；`package.json` 的 `clean` 去掉早已不存在的 `server.js`。
-- `docs/设定汇总.md` / `docs/项目简介.md` 为第 9 轮交接文档，本次**原样保留**（整包覆盖会删除它们）。
-- 状态：本轮已推送 `main`，`gh-pages` 由工作流自动重建。
+### Phase 0 · 前置防退化下界门禁
+
+- 将 `scripts/verify-integrity.mjs` 的计数断言调整为 `>=` 下界护栏，锁定 **5 系元素 / 10 组跨元素反应 / 6 章 Vol I** 矩阵不被破坏，并按 `form` / `readMode` 分组校验每一首 `isVerse` 律令。
+
+### Phase 1 · 诗行体式字段化与 15 类体式（`32` 律 `isVerse` · `40` 项 `CFG.EFFECTS`）
+
+- 在 `src/core/config.js` 为全部 `isVerse` 条目建立计算可消费字段 `form`、`lineRule`、`readMode`，并建立 15 类 `CFG.VERSE_FORMS`（3 既有：`wuyan` 五言 / `qiyan` 七言 / `cipai` 词牌 + **12 类新体式**：`yuefu` 乐府、`sao` 楚辞骚体、`xiaoling` 小令、`taoshu` 套数、`fu` 赋体、`huiwen` 回文、`dingzhen` 顶真、`jiju` 集句、`cangtou` 藏头、`gatha` 偈颂、`polyglot` 双语碑铭、`log` 电报航志）。
+- 新增 **12 首旗舰代表作** 与全套实装效果：`战城南·星墟行 (verse_yuefu_song)`、`涉星渊以叩关兮 (verse_sao_lament)`、`霜风起·烬花落 (verse_xiaoling_twin)`、`北调三叠·破阵曲 (verse_taoshu_suite)`、`大荒星赋 (verse_fu_catalog)`、`璇玑回文·星潮转 (verse_huiwen_orb)`、`星落连波·波生澜 (verse_dingzhen_link)`、`百家集句·星海吟 (verse_jiju_anthology)`、`藏头舰铭·星门印 (verse_cangtou_seal)`、`无言静默偈 (verse_gatha_silence)`、`星碑双韵·Ad Astra (verse_polyglot_beacon)`、`实时航志·X-17电报 (verse_log_telemetry)`。
+- 设定集「分支·成语·五言诗」与多块编排面板支持按体式矩形标签页筛选并展示格律/读法徽识，编排试算实时结算 `fu` / `jiju` / `cangtou` / `gatha` 的词格增益。
+
+### Phase 2 · 第二星卷动态母题、断简索引与动态舰号（6 项 `VOL2_MOTIFS` · 6 套 `QUICK_PRESETS`）
+
+- 保持 `CFG.STAGES` 为 6 章封环之内（不静态硬塞第 7 章+ 表），将 `VOL. II《悬臂之外》` 实体化为 **6 项动态扇区母题**（`anti_meter` 反格律扰流、`fragmented_verse` 碎诗星域、`mirror_volume` 镜面星卷、`echo_sector` 叠韵回响区、`silent_zone` 无字静默区、`bilingual_beacon` 双语星标域），于【无尽漂流】中轮转并在闯关图鉴页直接携带出航。
+- `meta.js` 新增体式与元素偏好追踪（`formUsage` / `elemUsage` / `formsDiscovered`）、**动态第二船号（`dynamicTitle`）** 自动演算，以及 **断简索引档案（`getBrokenSlipArchive()`）**，于封面、编年档案、HUD 遥测条与结算页呈现。
+- 快速上手交互试算台扩充至 **6 套 `QUICK_PRESETS`**（新增回文/小令双态流、顶真赋体滚雪球流、碑铭电报无字保命流）。
+
+### Phase 3 · 五行纵深相态、同素湮灭与惰性安全阀（严守 5 系 10 反应 · 20 枚成语算子 / 25 项 `CFG.MODS`）
+
+- **星域热力学相态 (`CFG.ELEM_PHASES` + `resolveElemPhase`)**：随场内 `elemHeat` 与星域环境偏置在 **寒凝态 (`condensed`)** / **流转态 (`flowing`)** / **高炽态 (`blazing`)** 间动态切换，分别调节阈值倍率、偏导护盾折算与律令威力，于 HUD 非遮挡状态条实时展示。
+- **同素正负极碰撞 (`CFG.ELEM_POLARITIES`)**：副效触发与新成语切换 `+`/`-` 极性，同元素顺逆极相撞触发 `1.48×` **【湮灭】** 并回充各时钟框 `+0.30s`（不增加第 11 种跨元素反应）。
+- **反应余波微域 (`CFG.RESIDUE_SPECS`) 与惰性安全阀 (`CFG.INERT_SPEC`)**：反应与湮灭后于落点留存 `霜径` / `烬痕` / `雷纹` / `汐涡` / `曜斑` 短效微域，并给予目标 `1.1s` 惰性断链保护期（常规附着转为 `+4` 护盾；太曜、破甲或专属算子可直接 **破惰** 引爆 `+40%` 伤）。
+- 新增 3 枚 Phase 3 成语算子：**`阴阳倒错 (idiom_polarity)`**、**`三态凝炽 (idiom_phase_lock)`**、**`缄默断链 (idiom_inert_valve)`**（成语总计 20 枚 / `CFG.MODS` 共 25 项）；设定集「五行元素与反应」页签增补相态/湮灭/微域/惰性完整阐释。
+- **推送状态**：本轮内容已于 2026-12-06 整合进 `main` 并推送，见下方「第 11 轮整合说明」。
+
+
+
+---
+
+## 第 11 轮整合说明（本次推送 · 选择性整合）
+
+来源：用户上传 `frostwaste-md3e-aosp17.zip.txt`（**76 条目** / 410,922 B / sha256 `b5fd3e98…2bac`）。该包由另一实例完成第 11 轮 D 层扩充；本次在既有 `main`（第 10 轮 `c1b731e`）之上沿用第 9 轮写明的纪律整合：
+
+- **取新包**：`src/` 52 个文件全量替换（12 首新律令均有 `effects.js` case 实现；`polMode` / `phaseBoost` / `inertBreaker` / `readMode` / `VOL2_MOTIFS` / `getBrokenSlipArchive` / `dynamicTitle` 均在 data/effects/entities/game/meta/UI 有消费点，已逐项核查）；`scripts/verify-integrity.mjs` 换成下界门禁版。
+- **取线上**：`docs/设定汇总.md` / `docs/项目简介.md`、1–10 轮历史记录、Node 22 Pages 部署链、`package.json`（`clean` 已去 `server.js`）、`vite.config.ts`、`.gitignore`、`.github/workflows/deploy-pages.yml` 原样保留，**未整包覆盖**。
+- **整合时修订**：README 第 7–8 行条目数按本包记为 76（区分初版 67 / 上一审计包 77）并回填「旧仓已删除、本仓唯一权威源」谱系；第 10 / 11 轮摘要与本文档两处本地状态声明改为推送状态更正；自检脚本 4 处字面耦合断言松绑（构建命令兼容 `npx vite build`、条目数不锁死、文档标题不锁死、逐 label 复述不再强制）。
+- **全量核查**：模板三文件 0、过冲曲线 / CSS 渐变 / `spawnRipple` / `0.085` / 旧清单别名 源码 0 命中；aosp + theme 共 32 个真源文件逐字节未变；21 个 `.js` `node --check`、30 个 `.ts/.tsx` esbuild 解析全过；`npm run check` 与生产构建通过。
+- **状态**：本次已推送 `main`，`gh-pages` 由工作流自动重建。

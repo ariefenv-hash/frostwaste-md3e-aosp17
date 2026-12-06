@@ -24,6 +24,10 @@
     nodeProg: 0,
     shipName: '',
     shipMotto: '',
+    dynamicTitle: '',
+    sectorMotif: null,
+    elemHeat: 0,
+    elemPhase: CFG.ELEM_PHASES ? CFG.ELEM_PHASES.condensed : null,
     infusedElem: null,
     autopilot: { active: false, available: false, phase: 'IDLE', mode: 'combat' },
     commBar: null,
@@ -139,6 +143,14 @@
     const apCombo = (game.frames || []).some(f => f.cache && f.cache.autopilotReady);
     const apMeta = !!(Meta && Meta.state && Meta.state.autopilotUnlocked);
 
+    let biomeIdx = 0;
+    if (st && typeof st.biomeIndex === 'number') {
+      biomeIdx = st.biomeIndex;
+    } else if (FW.World && FW.World.biomeAt && CFG.BIOMES) {
+      const idx = CFG.BIOMES.indexOf(FW.World.biomeAt(p.x, p.y));
+      if (idx >= 0) biomeIdx = idx;
+    }
+
     hudSnap = {
       time: game.time,
       timeFmt: fmt(game.time),
@@ -152,6 +164,10 @@
       nodeProg: computeNodeProg(game, st),
       shipName: (Meta && Meta.state && Meta.state.shipName) || '无名孤舟',
       shipMotto: (Meta && Meta.state && Meta.state.shipMotto) || '',
+      dynamicTitle: (Meta && Meta.state && (Meta.state.dynamicTitle || (Meta.computeDynamicTitle && Meta.computeDynamicTitle()))) || '初航见习官',
+      sectorMotif: game.mode === 'endless' && game.sectorMotif && CFG.vol2Motif ? CFG.vol2Motif(game.sectorMotif) : null,
+      elemHeat: Math.round(game.elemHeat || 0),
+      elemPhase: CFG.resolveElemPhase ? CFG.resolveElemPhase(game.elemHeat || 0, biomeIdx) : null,
       infusedElem: p.infusedShots > 0 ? p.infusedElem : null,
       infusedShots: p.infusedShots || 0,
       autopilot: {
@@ -264,6 +280,7 @@
       clearedVol1: Meta && Meta.clearedVol1Count ? Meta.clearedVol1Count() : 0,
       shipName: (Meta && Meta.state && Meta.state.shipName) || '',
       shipMotto: (Meta && Meta.state && Meta.state.shipMotto) || '一苇渡星海',
+      dynamicTitle: (Meta && Meta.state && (Meta.state.dynamicTitle || (Meta.computeDynamicTitle && Meta.computeDynamicTitle()))) || '初航见习官',
       dialogue: g.dialogue || null,
       nodeTransition: g.nodeTransition || null,
       hud: hudSnap,

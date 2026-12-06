@@ -108,7 +108,9 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
         if (elemFilter !== 'all' && elemFilter !== 'none' && (!el || el.id !== elemFilter)) return false;
       }
       if (q) {
-        const hay = `${Data.label(it.part)} ${Data.desc(it.part)} ${Data.attrNote(it.part)} ${el ? el.label + el.name : ''}`.toLowerCase();
+        const vf = Data.formOfPart ? Data.formOfPart(it.part) : null;
+        const pd = Data.defOf ? Data.defOf(it.part) : null;
+        const hay = `${Data.label(it.part)} ${Data.desc(it.part)} ${Data.attrNote(it.part)} ${el ? el.label + el.name : ''} ${vf ? vf.label + vf.full : ''} ${pd?.lineRule || ''} ${pd?.motto || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -556,6 +558,11 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
                             </b>
                           </span>
                           <span>已释放 {f.fires} 轮</span>
+                          {c.formDef && (
+                            <span style={{ color: 'var(--md-sys-color-primary)' }}>
+                              {c.formDef.label}{c.lineRule ? ` · ${c.lineRule}` : ''}
+                            </span>
+                          )}
                         </div>
                       )}
                       <div>{c.attrSummary}</div>
@@ -670,6 +677,8 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
                   {filteredItems.map((item: any) => {
                     const p = item.part;
                     const el = Data.elementOfPart(p);
+                    const vf = Data.formOfPart ? Data.formOfPart(p) : null;
+                    const pd = Data.defOf ? Data.defOf(p) : null;
                     const isHere = item.status === 'thisSlot';
                     const isSameFrameOther = item.status === 'thisFrame';
                     const isOtherFrame = item.status === 'otherFrame';
@@ -715,6 +724,14 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
                                   style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                                 >
                                   #{item.copyIndex}/{item.copyTotal}
+                                </span>
+                              )}
+                              {vf && (
+                                <span
+                                  className="ml-1.5 text-[10px] font-mono-code font-medium"
+                                  style={{ color: 'var(--md-sys-color-primary)' }}
+                                >
+                                  [{vf.label}{pd?.lineRule ? `·${pd.lineRule}` : ''}]
                                 </span>
                               )}
                               {el && (

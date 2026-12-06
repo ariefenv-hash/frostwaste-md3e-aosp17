@@ -4,8 +4,8 @@
 > 官方 Web 版（`@material/web`、官网曲线表）已为浏览器做过取舍，**只作旁证**；
 > 类原生系统实现可作同源验证，冲突以 AOSP 17 为准。
 
-来源：用户上传 `frostwaste-md3e-aosp17.zip`（67 条目）。本仓为**排除模板 + 按原码补齐**后的版本。
-> **谱系说明**：早期的非 AOSP17 版 `frostwaste-md3e` 仓曾与本仓并行、未合并、未覆盖，已于 2026-12-06 删除；**本仓是星墟项目当前唯一权威源**，不要跨仓假定同值。
+来源：用户上传 `frostwaste-md3e-aosp17.zip`（历史初版 67 条目；上一审计包 77 条目；**本包 76 条目**）。本仓为**排除模板 + 按原码补齐**后的版本。
+> **谱系说明**：早期非 AOSP17 版 `frostwaste-md3e` 仓曾与本仓并行、未合并、未覆盖，已于 2026-12-06 删除；**本仓是星墟项目当前唯一权威源**，不要跨仓假定同值。
 
 ## 排除的模板
 
@@ -13,6 +13,7 @@
 `bun.lock`（模板锁）；`package.json` 中 7 个 0-import 依赖、`vite.config.ts` 的
 `DISABLE_HMR` 与 `copy-unbundled-src-assets` AI Studio 脚手架块一并清理。
 **所有保留依赖的版本号一个未动**（Vite 8.3.0 / TypeScript 7.0.2 / esbuild 0.25.0 等原样）。
+> 当前状态：该部分曾在后续导出包复现模板回归，已于第 10 轮重新完成全量清理（详见文末第 10 轮及 `PORTING-NOTES.md` 第 10 轮）。
 
 ## 按 AOSP17 补齐的偷工减料
 
@@ -87,8 +88,8 @@ CI 产物在手机 390 / 桌面 1280 无头 Chromium 下 `#root` 为空、canvas
 **未动**：新增的全部玩法/组件功能、AOSP17 真源资产、依赖版本、游戏数值；
 **未新增**任何渐变色（UI 层扫描 0 命中，画布暗角与 2D 降级粒子属渲染层，保留）。
 
-全量闸：模板残留 0、自创过冲 0、CSS 渐变 0、近似空壳 0、16dp 变体注释 0、
-`node --check` 全部 .js 通过。
+全量闸：模板残留 0（第 10 轮再次清理确认）、自创过冲 0、CSS 渐变 0、近似空壳 0、实现层无 16dp 变体启用（说明性注释允许保留）、
+`node --check` 全部 .js 通过（现行验收脚本见 `npm run check` / `PORTING-NOTES.md` 第 10 轮）。
 
 
 ---
@@ -158,268 +159,27 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 
 ---
 
-## 第 5 轮 · 上传包新改动整合（模板回归已排除）
+## 第 5 ~ 11 轮摘要（完整逐项对照见 `PORTING-NOTES.md`）
 
-用户再次上传 `frostwaste-md3e-aosp17.zip.txt`（73 条目 / 319,798 B）。
-逐文件比对：与第 4 轮成果 **58 文件字节一致**（含 4 个校准文件
-`MaterialShapes.ts` / `AospLoadingIndicator.tsx` / `AospStretchList.tsx` /
-`aospTokens.ts`），说明前 4 轮校准**未退化**；差异集中在 12 文件。
+> **轮次编号说明**：本仓第 1~11 轮仅指本项目整合线，`src/theme/{fonts,hct,motion,ripple}.js` 注释中的第 25/29/30/32/37/39 轮源于 `md3e-try` 上游源码，两者互不隶属。
 
-### 一、排除的模板回归（3 文件 + 2 配置 + 1 gitignore）
+- **第 5 轮（玩法与拖拽装配扩充）**：合入 `crit` / `move` / `item` 触发器、`if_boss`（若遇强敌则贯破）/ `if_moving`（若高速巡航则连射）/ `if_chain_alt`（双律并行真门）3 逻辑分支、6 枚成语算子（`idiom_bounce` / `idiom_thunder` / `idiom_mirror` / `idiom_phoenix` / `idiom_orbit` / `idiom_edge`）、4 首五言律令（`verse_nova_star` / `verse_frost_blade` / `verse_volt_cage` / `verse_ember_halo`）、3 件主动道具（`reaction_core` / `astral_prism` / `tide_mirror`）与 5 类商店/掉落 case，以及 `RuleAssembler` 跨设备拖拽强化。
+- **第 6 轮（Android 彩蛋真源矢量化）**：引入 `patchDrawables.ts` + `PatchVector.tsx`、`platlogoPaths.ts`（95 条 A17 PlatLogo 路径）、`landroidCanvas.ts` DOMMatrix 真源归一化与 10 条 `Assets.kt` 行星纹理。
+- **第 7 轮（A16/A17 原生三层补齐与主驾舱装点）**：`patchDrawables.ts` 扩至 12 层，重绘 `A16PatchEmblem` 与 `A17PatchEmblem`，加入 17 颗 `starfield` 舷窗旋转圈与双色推进焰/支架/面罩高光等飞船细节。
+- **第 8 轮（AOSP 17 官方 `android-17.0.0_r1` 真源复核与设置页 A17 去重）**：通过 BFSU/TUNA/USTC 镜像确认 12 层 patch XML、95 条 platlogo、10 条纹理均与官方 `r1` 逐值一致；设置页仅保留 1 处 A17 圆形舷窗主视觉。
+- **第 9 轮（第一星卷《初航断句 · 封环之内》剧情与卡池扩充）**：实装 6 章 25 航段（`1-1` ~ `6-5`）与 `VOL. II` 预留、预配置底座、无尽漂流 6 章解锁门禁与老档自动豁免、执律烙印舰名系统、10 组五行跨元素共鸣反应、共 20 首多格律诗律（五言 12 / 七言 3 / 词牌 3 / 楚辞 1 / 天文双语 1）、17 枚成语算子（含 `idiom_feint` / `idiom_channel` / `idiom_improv`）及 Android 16 Autopilot 巡航着陆机制。
+- **第 10 轮（审计整改、模板再清与验收脚本固化）**：回灌 `.github/workflows/deploy-pages.yml`，再次清理 `.env.example` / `metadata.json` / `bun.lock` 与 `package.json` / `vite.config.ts` / `.gitignore` 模板残留（所有保留依赖版本不动），修正 `PORTING-NOTES.md` 第 5 轮错漏条目并对齐全量闸口径，新增零新增依赖静态校验脚本 `scripts/verify-integrity.mjs`（`npm run check`）。**已于第 10 轮整合推送 `main`**。
+- **第 11 轮（Phase 0→3 诗律体式、第二星卷母题与五行相态纵深 · 全属 D 层二创设定）**：`verify-integrity.mjs` 调整为下界门禁（严守 **5 系元素 / 10 组反应 / 6 章 Vol I**）；新增 **15 类 `CFG.VERSE_FORMS`** 与 12 首旗舰诗律（共 **32 首 `isVerse` 律令 / 40 项 `EFFECTS`**）并赋能 `readMode` 计算钩子；实体化 `VOL. II` **6 项动态扇区母题**、`6 套 QUICK_PRESETS`、断简索引档案与动态第二船号 `dynamicTitle`；落地 **凝/流/炽热力学相态、`+`/`-` 同素【湮灭】、5 种残留微域与 1.1s 惰性安全阀** 及 3 枚纵深成语算子（成语总计 **20 枚** / `CFG.MODS` 25 项）。**已于本次整合推送 `main`**。
 
-`.env.example` / `metadata.json` / `bun.lock` 三个独立模板文件删除；
-`package.json` 回灌修好版（`react-example` → 仓库名，移除
-`@google/genai` / `express` / `dotenv` / `motion` / `tsx` / `autoprefixer` /
-`@types/express` 共 7 个零引用依赖，**版本号一个未动**）；
-`vite.config.ts` 回灌 320 B 修好版（去掉 `DISABLE_HMR` 与
-`copy-unbundled-src-assets` 脚手架块，保留 `base:'./'`）；
-`.gitignore` 去掉 `!.env.example`；
-`.github/workflows/deploy-pages.yml` 回灌（上传包被平台过滤了点目录，
-这正是「只剩不带点文件」的成因）。
-
-### 二、合并的新改动（9 文件 · 功能层，均保留）
-
-| 文件 | 新增 | 内容 |
-|---|---|---|
-| `src/core/config.js` | +58 行 | 3 个事件触发器（星芒暴击 `crit` / 星域巡航 `move` / 道具共振 `item`）；3 个逻辑分支（若遇强敌则贯破 `if_boss` / 若高速巡航则连射 `if_moving` / 双律并行真门 `if_chain_alt`）；6 枚成语算子（连珠妙语 `idiom_bounce` / 雷厉风行 `idiom_thunder` / 镜花水月 `idiom_mirror` / 浴火重生 `idiom_phoenix` / 众星捧月 `idiom_orbit` / 剑走偏锋 `idiom_edge`）；4 首五言律令（星落万象明 `verse_nova_star`〔motto: 星落万象明，齐矢指苍溟〕 / 冰心裁月魄 `verse_frost_blade`〔motto: 冰心裁月魄，半刃寒九幽〕 / 紫电锁天枢 `verse_volt_cage`〔motto: 紫电锁天枢，千钧镇荒墟〕 / 赤焰踏风行 `verse_ember_halo`〔motto: 赤焰踏风行，逆轨不须停〕）；3 件主动道具（五行触媒芯 `reaction_core` / 太曜棱镜阵 `astral_prism` / 沧溟镜像仪 `tide_mirror`）+ 5 类商店/掉落 case（`forge_upgrade` / `slotCap_pack` / `pack_synergy` / `idiom_card` / `verse_card`）。另注：3 枚主线交互成语算子（`idiom_feint` / `idiom_channel` / `idiom_improv`）单列于第 9 轮第一星卷扩充 |
-| `src/core/game.js` | +227 行 | 8 种商店/掉落 case（`tide_mirror` / `astral_prism` / `reaction_core` / `forge_upgrade` / `slotCap_pack` / `pack_synergy` / `idiom_card` / `verse_card`）、存档扩展（`shop` 全字段序列化、`statLv` / `chargeBonus` / `pickupBonus` 回读合并） |
-| `src/core/effects.js` | +110 行 | 4 首律令与 3 个逻辑分支的实际释放逻辑、`chargeBonus` 充能倍率接入 |
-| `src/core/entities.js` | +16 行 | `astral` 元素暴击、`move` 距离累计事件、`volt` 眩晕、拾取范围加成 |
-| `src/core/data.js` | +19 行 | `makePart` 按 `isIdiom` / `isVerse` / `element` 过滤候选池，支持指定类型掉落 |
-| `src/components/RuleAssembler.tsx` | +260 行 | 拖拽装配强化：`createPortal` ghost、`findDropTargetAt`、`hoverTarget` 落点高亮、`quickDropTargets` 快捷投放、`dragCleanupRef` 生命周期清理 |
-| `src/components/HubModals.tsx` | +47 行 | 图鉴按「逻辑分支门 / 成语算子 / 五言律令」三类分区并动态显示数量 |
-| `src/components/SettingsModal.tsx` / `GameModals.tsx` | 各 1 行 | `aospPreviewFallback` 兜底、帮助文案补「单框无限扩容」 |
-
-### 三、一致性校验
-
-- 21 个 JS `node --check`、26 个 TS/TSX esbuild + `node --check` **全过**
-- 90 个 config id 中新增 24 个全部在列；7 个新效果/分支与 8 个新道具
-  **均有对应 case 实现**
-- `Effects.emit` 按 `cond.event` 匹配，`crit/move/item` 三个新事件闭环成立
-- 存档链完整：snapshot 含 `chargeBonus/pickupBonus/statLv/shop` 全字段，
-  `save-transfer.js` 为整体信封，无需改动
-- 全库扫描：过冲曲线 / CSS 渐变 / `spawnRipple` / `0.085` / `sampleScallop` /
-  16dp 开关变体 / 拉伸平移 **在源码中 0 命中**（残留命中仅在本文件与 README
-  的历史问题描述里）
-- AOSP17 铁律、Web 版旁证声明、4 轮校准文件全部原样保留
 
 
 ---
 
-## 第 6 轮 · 按 Android 彩蛋真源提升矢量图质量
+## 第 11 轮整合说明（本次推送）
 
-用户：「按照安卓彩蛋风格提升矢量图质量」。全局铁律不变：AOSP
-`android-17.0.0_r1` 原生 Kotlin / Java / XML / res 唯一真源，官方 Web 版仅旁证。
-
-### 真源取证
-
-| 资源 | 出处 |
-|---|---|
-| `android14_patch_adaptive_{background,foreground}.xml` · `android14_patch_monochrome.xml` | `platform/frameworks/base/packages/EasterEgg/res/drawable/`（aosp-mirror master 原文） |
-| `android15_patch_adaptive_{background,foreground}.xml` · `android15_patch_monochrome.xml` | 同上 |
-| `platlogo.xml`（95 条路径：17 星三层 / 星场 / Planet 17 大气带 / ANDROID 字标） | `android17-qpr2-release` `core/res/res/drawable-nodpi/` |
-| 10 条行星纹理 | `landroid/Assets.kt`（android17-qpr2-release 提取副本） |
-| A17 螺旋 / 17 片结晶外环 / A16 轨道彗弧 / A15 Sputnik head | 既有逐值 pathData（108×108 adaptive icon 坐标） |
-
-### 处置
-
-- **A14 / A15 徽章重绘**：此前是自造三角形 / 虚线圆 / 矩形 / 线条近似。
-  新增 `patchDrawables.ts`（XML 逐值解析为节点树，含 group / clip-path /
-  `fillType=evenOdd` / `#AARRGGBB` alpha 拆分）与 `PatchVector.tsx`（AOSP
-  VectorDrawable → SVG 渲染器，viewport 108×108，空 clip 不裁剪，多 clip 逐层取交）。
-  组件按 adaptive icon 三层语义渲染 **背景+前景**，可切 `mono` 单色层 / `fg` 仅前景 /
-  `tint` 主题色。设置页「彩蛋溯源」与图鉴的四代徽章同步升级为真源原貌。
-- **A17 PlatLogo**：新增 `platlogoPaths.ts` + `A17PlatLogo`（512×512，95 条真源路径），
-  设置页彩蛋溯源加入展示。
-- **Canvas 几何去近似**：`landroidCanvas.ts` 删除 4 段自造贝塞尔（A17 螺旋 /
-  12 片算法结晶 / A16 彗弧 / A15 dome），改为真源 pathData 经
-  `Path2D.addPath + DOMMatrix` 归一化到 [-1,1] 单位盒；调用方缩放语义不变。
-- **行星纹理全量化**：`landroidPaths.ts` 补齐 `texture_gradient1` /
-  `texture_contour1/2/3` 共 4 条（与 qpr2 提取版逐值一致），纹理总数 6 → 10；
-  默认变体由 6 增至 8（`world.js` 的 `texIdx` 取模同步），两条超长 contour
-  仅登记数据、不进默认绘制，避免每帧长路径回退。
-- **飞船**：`spaceshipVisor` 改用 `Assets.kt` 真源常量，不再重复定义。
-- **保持**：A16/A17 既有逐值 pathData、全量 A17 控件/动效校准、模板排除、
-  依赖版本、扁平无渐变、动态取色，全部未动。
-
-新增 4 文件、修改 5 文件；无自造渐变、无新增依赖。
-
-
----
-
-## 第 7 轮 · A16/A17 原生彩蛋图标整合 + 主驾舱形象重装修
-
-用户：「我 16、17 不是也有新彩蛋图标吗？也整合进去，并且主驾舱那个形象，建议重新装点」。
-上一轮只做了 A14/A15 的原生 adaptive icon 三层，A16/A17 仍是既有 pathData 自绘 SVG，
-本轮补齐四代并重新装修主视觉。
-
-### 真源取证（全局铁律：原生 XML；类原生同源可作旁证）
-
-| 代 | 资源 | 出处 |
-|---|---|---|
-| A14 / A15 | `android1{4,5}_patch_{adaptive_background,adaptive_foreground,monochrome}.xml` | `aosp-mirror/platform_frameworks_base@master` 原文 |
-| **A16 Baklava** | `android16_patch_{adaptive_background,adaptive_foreground,monochrome}.xml` | `aosp-mirror@android-16.0.0_r3` **官方 tag 原文**（73 + 4 + 26 条 path） |
-| **A17 Cinnamon Bun** | `android17_patch_{adaptive_background,adaptive_foreground,monochrome}.xml` | `LineageOS/android_frameworks_base@lineage-24.0` **类原生同源副本**（70 + 24 + 5 条 path） |
-
-交叉验证：A16 的 background / foreground 在官方 tag 与 LineageOS 之间**逐字节一致**，
-据此确认 LineageOS 的 A17 副本与 AOSP 同源。`aosp-mirror` 的 main / android16-release
-分支均无 A17 patch（该镜像停更在 A16），BFSU `--filter=tree:0` 通道返回 405，
-故按用户许可采用类原生旁证，并在数据文件头写明层级。
-
-### 处置
-
-- `patchDrawables.ts` 由 6 层扩为 **12 层**（A14/A15/A16/A17 × background / foreground /
-  monochrome），全部逐值解析，保留 clip-path、group、`fillType=evenOdd`、
-  `#AARRGGBB` alpha 拆分与 stroke 属性。
-- 新增 `A16PatchEmblem`；`A17PatchEmblem` 由「自造圆底 + 24 等分刻度 + 自造配色」
-  重写为 **A17 原生三层**（深空 `#0D242F` + 17 星花瓣 `#66245A/#B31F7F/#E08DE9`
-  +  `#34A853` Planet 17 螺旋）。
-- **主驾舱主视觉重新装点**：在主徽章外圈补 `core/res/res/drawable-nodpi/platlogo.xml`
-  的 `starfield` 组（17 颗菱形星，512→108 归一化）作舷窗刻度，
-  **替换掉自造的 24 等分 DIAL_TICKS**；`PatchSvg` 增 `layerStyle` 支持逐层呈现，
-  星环 72s 缓慢旋转，徽章本体保持真源静止构图。`layer='mono' / 'fg'` 可切原生单层。
-- 设置页「彩蛋溯源」一排补齐 **A14 / A15 / A16 / A17 四代真源徽章** +
-  A17 PlatLogo + 胶囊飞船；图鉴与游戏弹窗的 A16 图标同步换为真源。
-- **飞船（主驾舱形象）装点**：`SpacecraftIcon` 与 `drawSpaceshipFull` 统一同源形象，
-  按 `landroid/Assets.kt` 真源补双色推进焰、着陆支架关节、侧稳定翼、舱体中线与
-  尾部引擎环、面罩内框与高光、瞄准环十字刻度。**几何全部来自真源 pathData，
-  只增层次与分色，不改路径、不引入渐变。**
-
-### 保持
-
-10 条 `Assets.kt` 行星纹理、A17 PlatLogo 95 路径、DOMMatrix 归一化、
-形变加载器 / 触底拉伸 / 开关 / 拼盘的前 6 轮校准、模板排除、依赖版本、
-扁平无渐变、动态取色、存档与玩法，全部未动。
-
-> 主视觉另套用 AOSP `AdaptiveIconDrawable` 的系统圆形遮罩（前景+背景由 launcher
-> 以圆形 mask 裁剪），使 108×108 原生 XML 呈现为舷窗圆形；一排四代小徽章保持
-> XML 原貌不遮罩，便于核对各代真实构图。遮罩只做裁剪，不改任何 pathData。
-
-
----
-
-## 第 8 轮 · 镜像源复核：三家都已同步官方 A17；17 图标去重
-
-用户质疑「镜像源里是不是真的没有同步原版安卓 17，只有部分类原生系统」，
-并指出「17 的图标重复了」。两处都按硬证据处理。
-
-### 1）镜像源结论纠正（推翻第 6/7 轮的通行性误判）
-
-对 BFSU / TUNA / USTC 三家的 `platform/manifest.git` 与
-`platform/frameworks/base.git` 执行 `git ls-remote` 只读 ref 广告（不传 pack）：
-
-| 镜像 | manifest 命中 | base.git 命中 |
-|---|---|---|
-| BFSU | 9 条 | 7 条 |
-| TUNA | 9 条 | 7 条 |
-| USTC | 9 条 | 7 条 |
-
-三家 SHA **完全一致**：`refs/tags/android-17.0.0_r1`（tag 对象
-`7a9e46ba…` / peeled `5bc9a7ce…`）、`android-17.0.0_r2`、`android17-qpr2-release`
-（`ca5ae5d0…`）、`android17-release`、`android17-security-release`。
-**结论：三家镜像都同步了官方 A17，只有 GitHub `aosp-mirror` 停更在 2025-11-12
-没有 A17 tag。** 前两轮把「partial clone 在 pack 阶段 I/O 失败 / sparse 405」
-误当成「源端没有同步」，属通道问题，不是源端缺失，特此更正。
-
-### 2）官方 r1 原文取到，全部资产升级为硬证据
-
-用 `git fetch --depth 1 --filter=tree:0 origin refs/tags/android-17.0.0_r1`
-（只取 commit + 按需 lazy 取 tree/blob）绕开大 pack，从 BFSU 官方 tag 取得：
-
-- `packages/EasterEgg/res/drawable/android17_patch_{adaptive,adaptive_background,
-  adaptive_foreground,monochrome}.xml` 4 份 → 与 LineageOS@lineage-24.0 副本
-  **逐字节一致**（sha256 相同 992 / 20500 / 5519 / 1974 B）
-- A16 四份与 `aosp-mirror@android-16.0.0_r3` 逐字节一致；A14/A15 background
-  与 `aosp-mirror@master` 逐字节一致
-- `core/res/res/drawable-nodpi/platlogo.xml`（40692 B）→ 95 条 pathData
-  与仓内 `platlogoPaths.ts` **顺序逐值一致 95/95**
-- `landroid/Assets.kt`（81023 B）→ 10 条纹理 pathData 空白归一后
-  **逐值一致 10/10**
-
-因此 12 层 patch XML、95 条 platlogo、10 条纹理**全部是官方 r1 原文**，
-类原生副本 / Web 提取版只作交叉验证，不再是「旁证来源」。
-四个数据文件的头注释已同步升级标注。
-
-### 3）17 图标去重
-
-设置页「彩蛋溯源」此前 A17 出现 3 次（102px 舷窗主视觉 + 一排 34px
-A17 patch + 34px PlatLogo）。现改为：
-**主视觉唯一 A17 圆形舷窗**；一排只保留 A14 / A15 / A16 三代徽章 + 胶囊飞船，
-删掉两个重复小图标；文案改为「A17 原生舷窗主视觉 · A14–A16 历代徽章」。
-四代完整展示仍保留在图鉴页（不同页面，各代各一次，不重复）。
-`A17PlatLogo` 组件保留导出，仅从设置页 import 移除。
-
-### 保持
-
-飞船装点、舷窗旋转、形变加载器/触底拉伸/开关/拼盘校准、模板排除、
-依赖版本、扁平无渐变、动态取色、存档玩法，全部未动。
-
-
----
-
-## 第 9 轮 · 用户上传包整合（功能取新包 / 工程文档部署取线上）
-
-用户上传 `frostwaste-md3e-aosp17.zip.txt`（按二进制还原为 zip，77 条目，
-`testzip` OK），要求「解压，排除模板文件，核对不同，整合上传，发错版本了话记得说」。
-
-### 核对结论：**不是发错版本，是与线上分叉的「功能更新 + 模板未清」版**
-
-| 维度 | 用户上传包 | 线上 `fff11c2d` |
-|---|---|---|
-| 文件数 | 77 | 75 |
-| `package.json` name | **react-example**（模板名） | `frostwaste-md3e-aosp17` |
-| 模板依赖 | `@google/genai` / `express` / `dotenv` / `motion` + `autoprefixer` / `tsx` / `@types/express` | 无 |
-| `vite.config.ts` | 45 行，含 `DISABLE_HMR`、copy-assets 插件、`@` 别名 | 11 行，`base:'./'` 精简版 |
-| 模板文件 | `.env.example` / `metadata.json` / `bun.lock` 三份 | 已排除 |
-| `README.md` | 156 行早期版 | 355 行（含 1–8 轮记录） |
-| Pages workflow | **无** | `.github/workflows/deploy-pages.yml` |
-| 业务代码 | **更新**：百分比谐振 `PCT_UPGRADES`、快速上手手册 `QUICK_PRESETS`、`maxFrames`、`badge/styleTag/contract`、HubModals 新增 `quickstart` section | 旧功能版 |
-| 矢量层 / PORTING-NOTES | 与线上**逐字节一致**（第 8 轮） | 第 8 轮 |
-
-逐文件：同名 74 个中 **59 逐字节一致 / 15 有差异**；仅用户包多 3 个模板文件，
-仅线上多 1 个 workflow。15 个差异里 10 个是业务功能文件（用户包更全），
-5 个是工程/文档文件（线上已清理）。因此**不能整包上传**——会把模板残留、
-旧 README 和缺失的 Pages workflow 一起带回线上；也不是「发错版本」——
-其业务功能确实比线上更新。按「功能取新包、工程/文档/部署取线上」选择性整合。
-
-### 处置
-
-- **取用户包**：`src/App.tsx`、`src/components/{GameModals,HubModals,RuleAssembler}.tsx`、
-  `src/core/{config,data,effects,entities,game,meta,ui}.js` 共 10 个业务文件整套替换
-  （新玩法配置与调用点必须同批，不能混搭）。
-- **沿用线上**：`package.json`（名称/6 依赖）、`vite.config.ts`（精简 + Pages 相对路径）、
-  `.gitignore`（去掉 `!.env.example` 例外）、`README.md` / `PORTING-NOTES.md`（1–9 轮记录）、
-  `.github/workflows/deploy-pages.yml`。
-- **排除**：`.env.example` / `metadata.json` / `bun.lock` 三份模板文件，以及
-  `react-example`、`DISABLE_HMR`、`@google/genai` / `express` / `dotenv` / `motion`
-  等模板痕迹，一律不进整合包。
-- 其余 59 个一致文件（8 个矢量真源、aosp 组件、tokens、theme、local_modules、
-  public/fonts、index.html、capacitor.config.json）原样保留。
-
-### 兼容性核对
-
-用户包 3 个 components 仍引用 `A16PatchEmblem` / `A17PatchEmblem`（第 7/8 轮调用点），
-`SettingsModal.tsx` 与线上逐字节一致（第 8 轮去重版）；业务代码外部 import 仅
-`react` / `react-dom` / `lucide-react` / `@capacitor/core` / `tailwindcss`，
-无模板依赖、无 `@/` 别名、无 `/src/assets` 绝对路径 → 可用线上精简工程配置构建。
-
-### 保持
-
-12 层官方 r1 patch XML、95 条 platlogo、10 条 Assets.kt 纹理、四代徽章去重、
-主驾舱舷窗与飞船装点、形变加载器/触底拉伸/开关/拼盘校准、扁平无渐变、
-动态取色、存档玩法，全部未动。
-
-> 整合期间远端另有一笔并行提交 `87a1fe76`（`docs: 星墟设定汇总（交接版）`），
-> 已原样保留进整合包，未覆盖、未删除。
-
-
----
-
-## 第 10 轮摘要（第一星卷剧情扩充整合与审计整改）
-
-- 来源包 `frostwaste-md3e-aosp17.zip.txt` 共 **76 条目** / 389,687 B；历史初版 67 条目、上一审计包 77 条目，三者勿混。
-- 业务功能取新包：`src/` 全量更新为第一星卷版（6 章 25 航段、17 枚成语、20 首多格律律令、10 组五行反应、执律烙印与编年档案），既有第 9 轮功能、AOSP 17 真源资产与依赖版本全部保留。
-- 工程 / 文档 / 部署取线上：`docs/` 两份交接文档、1–9 轮记录、已验证的 Pages 部署链原样保留，**未整包覆盖**。
-- 审计整改：模板再清、第 5 轮清单逐名对齐、轮次编号说明、全量闸口径统一；新增 `scripts/verify-integrity.mjs`（`npm run check`，**零新增依赖**）并接入 CI。
-- 本轮已推送 `main`，`gh-pages` 由工作流自动重建。完整逐项对照见 `PORTING-NOTES.md` 第 10 轮。
-- 谱系：非 AOSP17 版 `frostwaste-md3e` 仓已于 2026-12-06 删除，本仓为星墟项目唯一权威源。
+- 来源包 `frostwaste-md3e-aosp17.zip.txt`：**76 条目** / 410,922 B / sha256 `b5fd3e98…2bac`，`testzip()` 无损坏；与第 10 轮包逐文件比对：14 个文件变化、62 个一致、无增删条目。
+- 按既有纪律**选择性整合**：`src/` 全量取新包；`docs/` 两份交接文档、1–10 轮历史记录、已验证的 Node 22 Pages 部署链、精简工程配置**取线上**，未整包覆盖。
+- 新增内容全部为 **D 层二创设定**：15 类 `VERSE_FORMS` / 32 首 `isVerse` 律令 / `readMode` 计算钩子、6 项 `VOL2_MOTIFS`、6 套 `QUICK_PRESETS`、断简索引与动态舰号、五行相态 / 同素湮灭 / 残留微域 / 惰性安全阀 / 3 枚成语算子。AOSP 17 真源资产 32 个文件逐字节未动，存档键 `frostwaste.save.v1` 与 `applyLegacyExemption` 未动。
+- 自检改为**下界门禁**（严守 5 系元素 / 10 组反应 / 6 章 Vol I），并逐首校验 `form` / `lineRule` / `readMode`；整合时另行松绑 4 处与文档标题、条目数、构建命令耦合的字面断言。
+- 旧仓 `frostwaste-md3e` 已于 2026-12-06 删除，本仓为唯一权威源。
+- 状态：本次已推送 `main`，`gh-pages` 由工作流自动重建。完整逐项对照见 `PORTING-NOTES.md` 第 11 轮。

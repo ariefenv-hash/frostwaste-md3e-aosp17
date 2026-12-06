@@ -63,24 +63,55 @@ const configSrc = read('src/core/config.js');
 vm.runInContext(configSrc, sandbox, { filename: 'src/core/config.js' });
 const CFG = sandbox.window.FW.CFG;
 
-assert.equal(CFG.BRANCHES.length, 8, 'CFG.BRANCHES must have 8 entries');
-assert.equal(CFG.MODS.filter((m) => m.isIdiom).length, 17, 'CFG.MODS idioms must have 17 entries');
-assert.equal(CFG.EFFECTS.filter((e) => e.isVerse).length, 20, 'CFG.EFFECTS verses must have 20 entries');
-assert.equal(CFG.EFFECTS.length, 28, 'CFG.EFFECTS must have 28 entries');
-assert.equal(CFG.CONDS.length, 12, 'CFG.CONDS must have 12 entries');
-assert.equal(CFG.ITEMS.length, 8, 'CFG.ITEMS must have 8 entries');
-assert.equal(CFG.REACTIONS.length, 10, 'CFG.REACTIONS must have 10 entries');
-assert.equal(CFG.STAGES.length, 6, 'CFG.STAGES must have 6 chapters');
+assert.ok(CFG.BRANCHES.length >= 8, 'CFG.BRANCHES must have at least 8 entries');
+const idiomCount = CFG.MODS.filter((m) => m.isIdiom).length;
+const verseList = CFG.EFFECTS.filter((e) => e.isVerse);
+assert.ok(idiomCount >= 17, 'CFG.MODS idioms must have at least 17 entries');
+assert.ok(verseList.length >= 20, 'CFG.EFFECTS verses must have at least 20 entries');
+assert.ok(CFG.EFFECTS.length >= 28, 'CFG.EFFECTS must have at least 28 entries');
+assert.ok(CFG.CONDS.length >= 12, 'CFG.CONDS must have at least 12 entries');
+assert.ok(CFG.ITEMS.length >= 8, 'CFG.ITEMS must have at least 8 entries');
+assert.equal(Object.keys(CFG.ELEMENTS).length, 5, 'CFG.ELEMENTS must remain strictly 5 elements');
+assert.equal(CFG.REACTIONS.length, 10, 'CFG.REACTIONS must remain strictly 10 reactions');
+assert.equal(CFG.STAGES.length, 6, 'CFG.STAGES must remain strictly 6 Vol I chapters (Vol II uses dynamic motifs)');
 const totalNodes = CFG.STAGES.reduce((acc, s) => acc + (s.nodes ? s.nodes.length : 0), 0);
-assert.equal(totalNodes, 25, 'Vol I total nodes must equal 25');
+assert.ok(totalNodes >= 25, 'Vol I total nodes must be at least 25');
+
+assert.ok(CFG.VERSE_FORMS && Object.keys(CFG.VERSE_FORMS).length >= 15, 'CFG.VERSE_FORMS must have at least 15 poetic forms');
+for (const v of verseList) {
+  assert.ok(v.form && v.form in CFG.VERSE_FORMS, `Verse ${v.id} missing valid form in CFG.VERSE_FORMS`);
+  assert.ok(v.lineRule, `Verse ${v.id} missing lineRule`);
+  assert.ok(v.readMode, `Verse ${v.id} missing readMode`);
+}
+assert.ok(Array.isArray(CFG.VOL2_MOTIFS) && CFG.VOL2_MOTIFS.length >= 6, 'CFG.VOL2_MOTIFS must have at least 6 dynamic motifs');
+assert.ok(CFG.ELEM_PHASES && Object.keys(CFG.ELEM_PHASES).length === 3, 'CFG.ELEM_PHASES must define condensed/flowing/blazing');
+assert.ok(CFG.ELEM_POLARITIES && CFG.ELEM_POLARITIES.annihilationName === '湮灭', 'CFG.ELEM_POLARITIES must define annihilation');
+assert.ok(CFG.RESIDUE_SPECS && Object.keys(CFG.RESIDUE_SPECS).length === 5, 'CFG.RESIDUE_SPECS must cover all 5 elements');
+assert.ok(CFG.INERT_SPEC && CFG.INERT_SPEC.inertDuration > 0, 'CFG.INERT_SPEC must define inertDuration');
+
+const formStats = {};
+const readModeStats = {};
+for (const v of verseList) {
+  const fk = v.form || v.meter || 'untagged';
+  formStats[fk] = (formStats[fk] || 0) + 1;
+  const rk = v.readMode || 'normal';
+  readModeStats[rk] = (readModeStats[rk] || 0) + 1;
+}
+console.log(
+  `   Stats -> branches:${CFG.BRANCHES.length}, idioms:${idiomCount}, verses:${verseList.length}/${CFG.EFFECTS.length}, forms:${Object.keys(CFG.VERSE_FORMS).length}, motifs:${CFG.VOL2_MOTIFS.length}, conds:${CFG.CONDS.length}, items:${CFG.ITEMS.length}, elements:5, reactions:10`
+);
+console.log('   Verse forms:', JSON.stringify(formStats));
+console.log('   Read modes:', JSON.stringify(readModeStats));
+console.log('   ELEM_PHASES:', Object.keys(CFG.ELEM_PHASES).join('/'));
 
 const notes = read('PORTING-NOTES.md');
 const readme = read('README.md');
-// 文档结构断言保持语义化：不锁死条目数与小节标题，避免下次打包或改标题即误红 CI
 assert.match(notes, /第 9 轮/, 'PORTING-NOTES.md must include 第 9 轮');
 assert.match(notes, /第 10 轮/, 'PORTING-NOTES.md must include 第 10 轮');
+assert.match(notes, /第 11 轮/, 'PORTING-NOTES.md must include 第 11 轮');
+// 条目数按打包时实际统计，不锁死字面数字（历史 67 / 审计包 77 / 本包 76 需区分）
 assert.match(readme, /条目/, 'README.md must record source archive entry count');
-assert.match(readme, /第 10 轮/, 'README.md must summarize the latest round');
+assert.match(readme, /第 11 轮|体式|第二星卷/, 'README.md must summarize the latest round');
 assert.equal(/第 6 轮定调扩充/.test(configSrc), false, 'config.js must not collide with 第 6 轮 numbering');
 
 const documentedLabels = [
@@ -88,16 +119,20 @@ const documentedLabels = [
   '若遇强敌则贯破', '若高速巡航则连射', '双律并行真门',
   '连珠妙语', '雷厉风行', '镜花水月', '浴火重生', '众星捧月', '剑走偏锋',
   '声东击西', '水到渠成', '随机应变',
+  '阴阳倒错', '三态凝炽', '缄默断链',
   '星落万象明', '冰心裁月魄', '紫电锁天枢', '赤焰踏风行',
   '残星照夜航', '长夜照孤帆', '碎星作雪满前川', '一剑霜寒破铁城', '一声雷动百川醒',
   '潮平风正·一苇纵横', '浪淘尽·折光自守', '镜湖微澜·引潮声', '揽炽焰以长征', '开普勒的静默弦',
+  '战城南·星墟行', '涉星渊以叩关兮', '霜风起·烬花落', '北调三叠·破阵曲', '大荒星赋',
+  '璇玑回文·星潮转', '星落连波·波生澜', '百家集句·星海吟', '藏头舰铭·星门印',
+  '无言静默偈', '星碑双韵·Ad Astra', '实时航志·X-17电报',
   '五行触媒芯', '太曜棱镜阵', '沧溟镜像仪',
   '超导碎甲', '寒热爆裂', '感电导流', '耀斑日冕', '月潮回响',
   '冻潮滞域', '霜星折光', '炽电过载', '沧焰蒸腾', '紫曜天罚',
 ];
 for (const lbl of documentedLabels) {
   assert.ok(configSrc.includes(lbl), `Documented label missing in src/core/config.js: ${lbl}`);
-  // 不再逐字要求 PORTING-NOTES.md 复述每个 label：文档按轮次叙述，字面耦合会让改标题即 CI 红
+  // 文档按轮次叙述，不再逐字复述每个 label；字面耦合会让改标题即 CI 红
 }
 
 const srcFiles = walk(rel('src'));
