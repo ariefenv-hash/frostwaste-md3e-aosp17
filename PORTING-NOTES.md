@@ -303,3 +303,62 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 > 主视觉另套用 AOSP `AdaptiveIconDrawable` 的系统圆形遮罩（前景+背景由 launcher
 > 以圆形 mask 裁剪），使 108×108 原生 XML 呈现为舷窗圆形；一排四代小徽章保持
 > XML 原貌不遮罩，便于核对各代真实构图。遮罩只做裁剪，不改任何 pathData。
+
+
+---
+
+## 第 8 轮 · 镜像源复核：三家都已同步官方 A17；17 图标去重
+
+用户质疑「镜像源里是不是真的没有同步原版安卓 17，只有部分类原生系统」，
+并指出「17 的图标重复了」。两处都按硬证据处理。
+
+### 1）镜像源结论纠正（推翻第 6/7 轮的通行性误判）
+
+对 BFSU / TUNA / USTC 三家的 `platform/manifest.git` 与
+`platform/frameworks/base.git` 执行 `git ls-remote` 只读 ref 广告（不传 pack）：
+
+| 镜像 | manifest 命中 | base.git 命中 |
+|---|---|---|
+| BFSU | 9 条 | 7 条 |
+| TUNA | 9 条 | 7 条 |
+| USTC | 9 条 | 7 条 |
+
+三家 SHA **完全一致**：`refs/tags/android-17.0.0_r1`（tag 对象
+`7a9e46ba…` / peeled `5bc9a7ce…`）、`android-17.0.0_r2`、`android17-qpr2-release`
+（`ca5ae5d0…`）、`android17-release`、`android17-security-release`。
+**结论：三家镜像都同步了官方 A17，只有 GitHub `aosp-mirror` 停更在 2025-11-12
+没有 A17 tag。** 前两轮把「partial clone 在 pack 阶段 I/O 失败 / sparse 405」
+误当成「源端没有同步」，属通道问题，不是源端缺失，特此更正。
+
+### 2）官方 r1 原文取到，全部资产升级为硬证据
+
+用 `git fetch --depth 1 --filter=tree:0 origin refs/tags/android-17.0.0_r1`
+（只取 commit + 按需 lazy 取 tree/blob）绕开大 pack，从 BFSU 官方 tag 取得：
+
+- `packages/EasterEgg/res/drawable/android17_patch_{adaptive,adaptive_background,
+  adaptive_foreground,monochrome}.xml` 4 份 → 与 LineageOS@lineage-24.0 副本
+  **逐字节一致**（sha256 相同 992 / 20500 / 5519 / 1974 B）
+- A16 四份与 `aosp-mirror@android-16.0.0_r3` 逐字节一致；A14/A15 background
+  与 `aosp-mirror@master` 逐字节一致
+- `core/res/res/drawable-nodpi/platlogo.xml`（40692 B）→ 95 条 pathData
+  与仓内 `platlogoPaths.ts` **顺序逐值一致 95/95**
+- `landroid/Assets.kt`（81023 B）→ 10 条纹理 pathData 空白归一后
+  **逐值一致 10/10**
+
+因此 12 层 patch XML、95 条 platlogo、10 条纹理**全部是官方 r1 原文**，
+类原生副本 / Web 提取版只作交叉验证，不再是「旁证来源」。
+四个数据文件的头注释已同步升级标注。
+
+### 3）17 图标去重
+
+设置页「彩蛋溯源」此前 A17 出现 3 次（102px 舷窗主视觉 + 一排 34px
+A17 patch + 34px PlatLogo）。现改为：
+**主视觉唯一 A17 圆形舷窗**；一排只保留 A14 / A15 / A16 三代徽章 + 胶囊飞船，
+删掉两个重复小图标；文案改为「A17 原生舷窗主视觉 · A14–A16 历代徽章」。
+四代完整展示仍保留在图鉴页（不同页面，各代各一次，不重复）。
+`A17PlatLogo` 组件保留导出，仅从设置页 import 移除。
+
+### 保持
+
+飞船装点、舷窗旋转、形变加载器/触底拉伸/开关/拼盘校准、模板排除、
+依赖版本、扁平无渐变、动态取色、存档玩法，全部未动。

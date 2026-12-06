@@ -19,7 +19,6 @@ import {
   A15SputnikEmblem,
   A16PatchEmblem,
   A17PatchEmblem,
-  A17PlatLogo,
   AospButton,
   AospButtonGroup,
   AospCard,
@@ -727,8 +726,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               <A14RocketEmblem size={34} />
               <A15SputnikEmblem size={34} />
               <A16PatchEmblem size={34} />
-              <A17PatchEmblem size={34} animate={false} mask="none" />
-              <A17PlatLogo size={34} />
               <span style={{ color: 'var(--md-sys-color-primary)' }}>
                 <SpacecraftIcon size={34} />
               </span>
@@ -736,7 +733,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
             <AospLoadingIndicator size={40} />
             <div className="text-[13px] font-semibold">Android 14–17 宇宙彩蛋 & M3 Expressive</div>
             <div className="text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-              A14–A17 原生 adaptive icon · 17 星舷窗 · 胶囊飞船 · 变形加载器
+              A17 原生舷窗主视觉 · A14–A16 历代徽章 · 胶囊飞船 · 变形加载器
             </div>
           </AospCard>
 

@@ -1,7 +1,9 @@
 /**
- * Exact SVG path data extracted verbatim from AOSP landroid/Assets.kt
- * (android-17.0.0_r1 / android17-qpr2-release；10 条行星纹理全量，无近似)
- * Copyright (C) 2026 The Android Open Source Project
+ * AOSP android-17.0.0_r1 官方原文：
+ * packages/EasterEgg/src/com/android/egg/landroid/Assets.kt
+ * （BFSU 镜像官方 r1 tag，via tree:0 partial fetch）
+ * 10 条行星纹理 pathData 与 qpr2 提取副本**空白归一后逐值一致**（10/10），
+ * 后者仅为旁证；spaceshipPath / legs 同为官方原文。
  */
 export const LANDROID_SVG_PATHS = {
   "spaceshipPath": "M11.853 0 C11.853 -4.418 8.374 -8 4.083 -8 L-5.5 -8 C-6.328 -8 -7 -7.328 -7 -6.5 C-7 -5.672 -6.328 -5 -5.5 -5 L-2.917 -5 C-1.26 -5 0.083 -3.657 0.083 -2 L0.083 2 C0.083 3.657 -1.26 5 -2.917 5 L-5.5 5 C-6.328 5 -7 5.672 -7 6.5 C-7 7.328 -6.328 8 -5.5 8 L4.083 8 C8.374 8 11.853 4.418 11.853 0 Z",

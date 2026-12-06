@@ -1,12 +1,17 @@
 /**
- * AOSP 原生矢量真源（逐值提取，非 Web 版）
+ * AOSP 原生矢量真源 · android-17.0.0_r1 官方 tag 原文
  * platform/frameworks/base/packages/EasterEgg/res/drawable/
  *  - A14 UpsideDownCake / A15 VanillaIceCream / A16 Baklava / A17 Cinnamon Bun
- *    各 adaptive_background + adaptive_foreground + monochrome 三层
- *  - A14/A15：aosp-mirror/platform_frameworks_base@master 原文
- *  - A16：aosp-mirror@android-16.0.0_r3 官方 tag 原文
- *  - A17：LineageOS/android_frameworks_base@lineage-24.0 类原生同源副本
- *    （A16 两份与之逐字节一致，已交叉验证）
+ *    各 adaptive_background + adaptive_foreground + monochrome 三层（共 12 层）
+ *
+ * 取证（2026-12-06 复核）：BFSU/TUNA/USTC 三家 AOSP 镜像均同步了
+ * android-17.0.0_r1 / r2 tag 与 android17-qpr2-release 分支；通过
+ * `git fetch --depth 1 --filter=tree:0` 按需取单 blob，从 BFSU 官方 r1 tag
+ * 直接取得 A17 四份 XML，与 LineageOS@lineage-24.0 副本**逐字节一致**（sha256 相同）。
+ * A16 官方 r1 与 aosp-mirror@android-16.0.0_r3、A14/A15 官方 r1 与
+ * aosp-mirror@master 亦逐字节一致。因此本文件 12 层全部是官方原文，
+ * 类原生/GitHub 镜像仅作交叉验证，不再是旁证来源。
+ *
  * viewport 108×108；#AARRGGBB 已拆 alpha；clip-path / group / fillType 原样保留。
  */
 export interface VColor { hex: string; alpha?: number }

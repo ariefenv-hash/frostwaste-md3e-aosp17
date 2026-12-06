@@ -1,7 +1,8 @@
 /**
- * AOSP android17-qpr2-release 真源：core/res/res/drawable-nodpi/platlogo.xml
- * 逐值提取（95 条路径，含 17 星、Planet 17 与 ANDROID 字标），viewport 512×512。
- * 来源副本：ariefenv-hash/android17-easter-egg-web/src/data/platlogoData.ts
+ * AOSP android-17.0.0_r1 官方原文：core/res/res/drawable-nodpi/platlogo.xml
+ * （BFSU 镜像官方 r1 tag，via tree:0 partial fetch）
+ * 95 条路径含 17 星三层、星场、Planet 17 大气带与 ANDROID 字标，viewport 512×512。
+ * 与 qpr2 提取副本**逐值一致**（95/95 顺序比对通过），后者仅为旁证。
  */
 export interface PlatLogoPath {
   name: string; group: string; d: string;
