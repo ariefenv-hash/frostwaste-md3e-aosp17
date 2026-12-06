@@ -727,7 +727,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               <A14RocketEmblem size={34} />
               <A15SputnikEmblem size={34} />
               <A16PatchEmblem size={34} />
-              <A17PatchEmblem size={34} animate={false} />
+              <A17PatchEmblem size={34} animate={false} mask="none" />
               <A17PlatLogo size={34} />
               <span style={{ color: 'var(--md-sys-color-primary)' }}>
                 <SpacecraftIcon size={34} />

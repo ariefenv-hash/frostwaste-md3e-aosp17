@@ -96,20 +96,22 @@ export const A17PatchEmblem: React.FC<{
   animate?: boolean;
   /** 'full' 三层 | 'mono' 原生单色层 | 'fg' 仅前景 */
   layer?: 'full' | 'mono' | 'fg';
-}> = ({ size = 96, className = '', animate = true, layer = 'full' }) => {
+  /** 主视觉默认套 AOSP 圆形遮罩（舷窗）；一排小徽章可传 none 保持 XML 原貌 */
+  mask?: 'circle' | 'none';
+}> = ({ size = 96, className = '', animate = true, layer = 'full', mask = 'circle' }) => {
   const spin: React.CSSProperties | undefined = animate
     ? { transformOrigin: '54px 54px', animation: 'a17FacetSpin 72s linear infinite' }
     : undefined;
   if (layer === 'mono') {
     return (
       <PatchSvg size={size} className={className} title="Android 17 Cinnamon Bun patch"
-        layers={['android17_patch_monochrome']} mask="circle" />
+        layers={['android17_patch_monochrome']} mask={mask} />
     );
   }
   if (layer === 'fg') {
     return (
       <PatchSvg size={size} className={className} title="Android 17 Cinnamon Bun patch"
-        layers={['android17_patch_adaptive_foreground']} mask="circle" />
+        layers={['android17_patch_adaptive_foreground']} mask={mask} />
     );
   }
   return (
@@ -117,7 +119,7 @@ export const A17PatchEmblem: React.FC<{
       size={size}
       className={className}
       title="Android 17 Cinnamon Bun patch"
-      mask="circle"
+      mask={mask}
       layers={[
         'android17_patch_adaptive_background',
         'android17_patch_adaptive_foreground',
