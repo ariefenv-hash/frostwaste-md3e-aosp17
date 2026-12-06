@@ -353,3 +353,61 @@ A17 patch + 34px PlatLogo）。现改为：
 
 飞船装点、舷窗旋转、形变加载器/触底拉伸/开关/拼盘校准、模板排除、
 依赖版本、扁平无渐变、动态取色、存档玩法，全部未动。
+
+
+---
+
+## 第 9 轮 · 用户上传包整合（功能取新包 / 工程文档部署取线上）
+
+用户上传 `frostwaste-md3e-aosp17.zip.txt`（按二进制还原为 zip，77 条目，
+`testzip` OK），要求「解压，排除模板文件，核对不同，整合上传，发错版本了话记得说」。
+
+### 核对结论：**不是发错版本，是与线上分叉的「功能更新 + 模板未清」版**
+
+| 维度 | 用户上传包 | 线上 `fff11c2d` |
+|---|---|---|
+| 文件数 | 77 | 75 |
+| `package.json` name | **react-example**（模板名） | `frostwaste-md3e-aosp17` |
+| 模板依赖 | `@google/genai` / `express` / `dotenv` / `motion` + `autoprefixer` / `tsx` / `@types/express` | 无 |
+| `vite.config.ts` | 45 行，含 `DISABLE_HMR`、copy-assets 插件、`@` 别名 | 11 行，`base:'./'` 精简版 |
+| 模板文件 | `.env.example` / `metadata.json` / `bun.lock` 三份 | 已排除 |
+| `README.md` | 156 行早期版 | 355 行（含 1–8 轮记录） |
+| Pages workflow | **无** | `.github/workflows/deploy-pages.yml` |
+| 业务代码 | **更新**：百分比谐振 `PCT_UPGRADES`、快速上手手册 `QUICK_PRESETS`、`maxFrames`、`badge/styleTag/contract`、HubModals 新增 `quickstart` section | 旧功能版 |
+| 矢量层 / PORTING-NOTES | 与线上**逐字节一致**（第 8 轮） | 第 8 轮 |
+
+逐文件：同名 74 个中 **59 逐字节一致 / 15 有差异**；仅用户包多 3 个模板文件，
+仅线上多 1 个 workflow。15 个差异里 10 个是业务功能文件（用户包更全），
+5 个是工程/文档文件（线上已清理）。因此**不能整包上传**——会把模板残留、
+旧 README 和缺失的 Pages workflow 一起带回线上；也不是「发错版本」——
+其业务功能确实比线上更新。按「功能取新包、工程/文档/部署取线上」选择性整合。
+
+### 处置
+
+- **取用户包**：`src/App.tsx`、`src/components/{GameModals,HubModals,RuleAssembler}.tsx`、
+  `src/core/{config,data,effects,entities,game,meta,ui}.js` 共 10 个业务文件整套替换
+  （新玩法配置与调用点必须同批，不能混搭）。
+- **沿用线上**：`package.json`（名称/6 依赖）、`vite.config.ts`（精简 + Pages 相对路径）、
+  `.gitignore`（去掉 `!.env.example` 例外）、`README.md` / `PORTING-NOTES.md`（1–9 轮记录）、
+  `.github/workflows/deploy-pages.yml`。
+- **排除**：`.env.example` / `metadata.json` / `bun.lock` 三份模板文件，以及
+  `react-example`、`DISABLE_HMR`、`@google/genai` / `express` / `dotenv` / `motion`
+  等模板痕迹，一律不进整合包。
+- 其余 59 个一致文件（8 个矢量真源、aosp 组件、tokens、theme、local_modules、
+  public/fonts、index.html、capacitor.config.json）原样保留。
+
+### 兼容性核对
+
+用户包 3 个 components 仍引用 `A16PatchEmblem` / `A17PatchEmblem`（第 7/8 轮调用点），
+`SettingsModal.tsx` 与线上逐字节一致（第 8 轮去重版）；业务代码外部 import 仅
+`react` / `react-dom` / `lucide-react` / `@capacitor/core` / `tailwindcss`，
+无模板依赖、无 `@/` 别名、无 `/src/assets` 绝对路径 → 可用线上精简工程配置构建。
+
+### 保持
+
+12 层官方 r1 patch XML、95 条 platlogo、10 条 Assets.kt 纹理、四代徽章去重、
+主驾舱舷窗与飞船装点、形变加载器/触底拉伸/开关/拼盘校准、扁平无渐变、
+动态取色、存档玩法，全部未动。
+
+> 整合期间远端另有一笔并行提交 `87a1fe76`（`docs: 星墟设定汇总（交接版）`），
+> 已原样保留进整合包，未覆盖、未删除。

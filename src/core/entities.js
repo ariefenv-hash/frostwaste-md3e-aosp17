@@ -21,6 +21,11 @@
       hasteT: 0, hasteAmt: 0, fireAcc: 0, aimX: 1, aimY: 0,
       statLv: { hp:0, speed:0, dmg:0, rate:0, charge:0, pickup:0 },
       chargeBonus: 0, pickupBonus: 0, moveDistAcc: 0,
+      pct: {
+        rulePower: 0, reactDmg: 0, critRate: 0, critDmg: 0,
+        chargeRate: 0, fireRate: 0, bulletDmg: 0, shieldEff: 0,
+        dashCdr: 0, crystalGain: 0, moveSpeed: 0,
+      },
       trail: [],
     };
   }
@@ -130,8 +135,10 @@
 
   function grantShield(game, amt) {
     const p = game.player;
+    const effMul = 1 + ((p.pct && p.pct.shieldEff) || 0);
+    const maxCap = Math.round(CFG.PLAYER.shieldMax * (1 + ((p.pct && p.pct.shieldEff) || 0) * 0.68));
     const before = p.shield;
-    p.shield = Math.min(CFG.PLAYER.shieldMax, p.shield + amt);
+    p.shield = Math.min(maxCap, p.shield + amt * effMul);
     const added = p.shield - before;
     if (added > 0.3) Effects.emit(game, 'shield', { delta: added });
     return added;
@@ -167,7 +174,8 @@
         game.reactions = (game.reactions || 0) + 1;
         const metaBonus = (FW.Meta && FW.Meta.reactionBonusMul) ? FW.Meta.reactionBonusMul() : 1;
         const stageBonus = (game.stageMod && game.stageMod.reactMul) ? game.stageMod.reactMul : 1;
-        const rxDmg = Math.max(8, baseDmg) * rx.mult * metaBonus * stageBonus;
+        const pctReactBonus = 1 + ((game.player.pct && game.player.pct.reactDmg) || 0);
+        const rxDmg = Math.max(8, baseDmg) * rx.mult * metaBonus * stageBonus * pctReactBonus;
 
         ring(game, e.x, e.y, { r0:6, r1:88, life:0.38, color:rx.color, width:2.5 });
         floatText(game, e.x, e.y - e.r - 16, rx.name + '!', rx.color);
@@ -237,8 +245,10 @@
     opt = opt || {};
     let finalDmg = dmg;
     if (e.fragileT > 0) finalDmg *= 1.30;
-    if (opt.element === 'astral' && game.rng.next() < 0.22) {
-      finalDmg *= 1.55;
+    const pct = game.player && game.player.pct ? game.player.pct : {};
+    const critChance = (pct.critRate || 0) + (opt.element === 'astral' ? 0.22 : 0);
+    if (critChance > 0 && game.rng.next() < critChance) {
+      finalDmg *= 1.55 + (pct.critDmg || 0);
       Effects.emit(game, 'crit', { enemy: e });
     }
     e.hp -= finalDmg;
@@ -318,7 +328,7 @@
     p.dashX = mx / m; p.dashY = my / m;
     p.dashT = CFG.PLAYER.dashTime;
     p.iframe = CFG.PLAYER.dashIFrames;
-    p.dashCd = CFG.PLAYER.dashCd;
+    p.dashCd = CFG.PLAYER.dashCd * Math.max(0.35, 1 - ((p.pct && p.pct.dashCdr) || 0));
     Audio.play('dash');
     for (let i = 0; i < 10; i++) fx(game, p.x, p.y, {
       vx:-p.dashX * 140 + (Math.random()-0.5)*60, vy:-p.dashY * 140 + (Math.random()-0.5)*60,
@@ -334,6 +344,7 @@
     p.hasteT = Math.max(0, p.hasteT - dt);
     if (p.hasteT <= 0) p.hasteAmt = 0;
     const haste = 1 + p.hasteAmt;
+    const moveMul = 1 + ((p.pct && p.pct.moveSpeed) || 0);
     if (p.dashT > 0) {
       p.dashT -= dt;
       p.vx = p.dashX * P.dashSpeed; p.vy = p.dashY * P.dashSpeed;
@@ -342,7 +353,7 @@
       let mx = FW.Input.moveX, my = FW.Input.moveY;
       const m = Math.hypot(mx, my);
       if (m > 1) { mx /= m; my /= m; }
-      p.vx = mx * p.speed * haste; p.vy = my * p.speed * haste;
+      p.vx = mx * p.speed * haste * moveMul; p.vy = my * p.speed * haste * moveMul;
     }
     const prevX = p.x, prevY = p.y;
     p.x += p.vx * dt; p.y += p.vy * dt;
@@ -363,11 +374,12 @@
     if (target) {
       const dx = target.x - p.x, dy = target.y - p.y, d = Math.hypot(dx, dy) || 1;
       p.aimX = dx / d; p.aimY = dy / d;
-      p.fireAcc += dt * haste;
+      p.fireAcc += dt * haste * (1 + ((p.pct && p.pct.fireRate) || 0));
       if (p.fireAcc >= p.fireInterval) {
         p.fireAcc = 0;
+        const dmgShot = p.bulletDmg * (1 + ((p.pct && p.pct.bulletDmg) || 0));
         bullet(game, p.x + p.aimX * 14, p.y + p.aimY * 14, p.aimX, p.aimY,
-               p.bulletSpeed, p.bulletDmg, { pierce:0, color:'#bfe9ff' });
+               p.bulletSpeed, dmgShot, { pierce:0, color:'#bfe9ff' });
         Audio.play('shot');
       }
     } else p.fireAcc = Math.min(p.fireAcc, p.fireInterval);
@@ -538,7 +550,9 @@
     game.mines = game.mines.filter(m => !m.done);
 
     /* ---- 掉落吸附与拾取 ---- */
-    const pickupR = CFG.PLAYER.pickupR + (p.pickupBonus || 0);
+    const metaPickMul = (FW.Meta && FW.Meta.pickupBonusMul) ? FW.Meta.pickupBonusMul() : 1;
+    const pctCry = (p.pct && p.pct.crystalGain) || 0;
+    const pickupR = (CFG.PLAYER.pickupR + (p.pickupBonus || 0)) * (1 + pctCry * 0.55) * metaPickMul;
     for (const d of game.drops) {
       d.t += dt; d.life -= dt;
       const dx = p.x - d.x, dy = p.y - d.y, dist = Math.hypot(dx, dy) || 1;
@@ -548,7 +562,7 @@
       }
       if (dist < pickupR) {
         d.life = 0;
-        if (d.kind === 'crystal') { game.crystals += d.value; Audio.play('pickup'); }
+        if (d.kind === 'crystal') { game.crystals += Math.max(1, Math.round(d.value * (1 + pctCry))); Audio.play('pickup'); }
         else if (d.kind === 'heal') {
           const before = p.hp;
           p.hp = Math.min(p.hpMax, p.hp + d.value);

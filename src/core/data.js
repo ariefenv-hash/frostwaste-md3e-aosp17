@@ -515,8 +515,9 @@
     return frames;
   }
 
-  function addFrame(frames, inv) {
-    if (frames.length >= CFG.MAX_FRAMES) return null;
+  function addFrame(frames, inv, maxFramesLimit) {
+    const limit = maxFramesLimit || (FW.Game && FW.Game.maxFrames) || CFG.MAX_FRAMES;
+    if (frames.length >= limit) return null;
     const f = makeFrame(frames.length, defaultSlotCap());
     const free = k => inv.parts.find(p => p.kind === k && !findOwner(frames, p.uid));
     const pick = k => free(k) || (() => { const p = randomPart(FW.Game.rng, FW.Game.time, { kind:k }); addPart(inv, p); return p; })();

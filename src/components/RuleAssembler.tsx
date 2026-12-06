@@ -267,6 +267,21 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left: Programmable Multi-Slot Rule Frames */}
           <div className="lg:col-span-6 flex flex-col gap-3">
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]"
+              style={{
+                borderRadius: 'calc(12px * var(--m3e-shape-scale, 1))',
+                backgroundColor: 'var(--md-sys-color-surface-container-high)',
+              }}
+            >
+              <span className="font-semibold tabular-nums" style={{ color: 'var(--md-sys-color-primary)' }}>
+                并行运转航律：{frames.length} / {game.maxFrames || CFG.MAX_FRAMES} 框
+              </span>
+              <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                单框初始 8 槽 · 补给与三选一可扩槽＆扩并轨上限
+              </span>
+            </div>
+
             {frames.map((f: any) => {
               const c = f.cache;
               const isActiveFrame = sel.frame === f.id;
@@ -780,20 +795,72 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
               <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
                 已刷新 {game.refreshCount || 0} 次 (×{(1 + CFG.BALANCE.refreshRate * (game.refreshCount || 0)).toFixed(2)})
               </span>
+              <span style={{ color: 'var(--md-sys-color-outline)' }}>·</span>
+              <span className="font-mono-code tabular-nums" style={{ color: 'var(--md-sys-color-primary)' }}>
+                并行框 {frames.length}/{game.maxFrames || CFG.MAX_FRAMES}
+              </span>
             </div>
             <AospButton variant="tonal" size="sm" icon={<RefreshCw size={14} />} onClick={() => UI.refreshShop()}>
               刷新 ({game.refreshPrice ? game.refreshPrice() : 8} 星尘)
             </AospButton>
           </div>
 
+          {(() => {
+            const pct = game.player?.pct || {};
+            const activeStats = (CFG.PCT_UPGRADES || [])
+              .map((spec: any) => {
+                const v = Math.round((pct[spec.key] || 0) * 100);
+                return v > 0 ? `${spec.sub} ${spec.key === 'dashCdr' ? '-' : '+'}${v}%` : null;
+              })
+              .filter(Boolean);
+            if (!activeStats.length) return null;
+            return (
+              <div
+                className="px-3 py-2 text-[11px] font-mono-code tabular-nums flex flex-wrap items-center gap-x-3 gap-y-1"
+                style={{
+                  borderRadius: 'calc(12px * var(--m3e-shape-scale, 1))',
+                  backgroundColor: 'var(--md-sys-color-surface-container-high)',
+                  color: 'var(--md-sys-color-primary)',
+                }}
+              >
+                <span className="font-semibold">当前百分比谐振：</span>
+                {activeStats.map((txt: string, i: number) => (
+                  <span key={i} style={{ color: 'var(--md-sys-color-on-surface)' }}>
+                    {txt}
+                  </span>
+                ))}
+              </div>
+            );
+          })()}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {(game.shop || []).map((it: any, idx: number) => {
               const afford = (game.crystals || 0) >= it.price;
+              const isHighlight = it.styleTag === 'pct' || it.styleTag === 'pct_dual' || it.styleTag === 'arch' || it.styleTag === 'mystery' || it.styleTag === 'synergy';
               return (
-                <AospCard key={idx} variant="filled" className="p-3.5 flex flex-col justify-between gap-3">
+                <AospCard
+                  key={idx}
+                  variant={isHighlight ? 'tonal' : 'filled'}
+                  className="p-3.5 flex flex-col justify-between gap-3"
+                  style={{
+                    border: (it.styleTag === 'pct' || it.styleTag === 'pct_dual')
+                      ? `1px solid color-mix(in srgb, ${it.color || 'var(--md-sys-color-primary)'} 52%, transparent)`
+                      : undefined,
+                  }}
+                >
                   <div>
-                    <div className="text-[11px] font-mono-code" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                      {it.kindLabel}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-[11px] font-mono-code" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                        {it.kindLabel}
+                      </div>
+                      {it.badge && (
+                        <span
+                          className="font-mono-code text-[12px] font-bold tabular-nums shrink-0"
+                          style={{ color: it.color || 'var(--md-sys-color-primary)' }}
+                        >
+                          {it.badge}
+                        </span>
+                      )}
                     </div>
                     <div className="text-[15px] font-semibold mt-0.5" style={{ color: it.color }}>
                       {it.label}

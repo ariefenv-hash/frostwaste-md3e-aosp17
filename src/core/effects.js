@@ -60,7 +60,7 @@
     }
 
     const stageMult = (game.stageMod && game.stageMod.chargeMul) ? game.stageMod.chargeMul : 1;
-    const playerChargeMult = 1 + ((p && p.chargeBonus) || 0);
+    const playerChargeMult = 1 + ((p && p.chargeBonus) || 0) + ((p && p.pct && p.pct.chargeRate) || 0);
 
     for (const f of game.frames) {
       const c = f.cache;
@@ -366,7 +366,7 @@
     const Ent = FW.Ent;
     const c = f.cache, p = game.player;
     const M = c.modifiers || {};
-    let P = c.power;
+    let P = c.power * (1 + ((p && p.pct && p.pct.rulePower) || 0));
 
     Audio.play('seg');
     const elemColor = c.primaryElement ? c.primaryElement.color : (c.qe >= 1.9 ? (CV().bulletRule || '#F0B47A') : (CV().ring || '#8FD3E8'));

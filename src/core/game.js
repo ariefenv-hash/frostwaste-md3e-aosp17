@@ -8,7 +8,7 @@
     mode: 'endless', stageId: null, stageTargetTime: 0, stageMod: null, stageBossSpawned: false,
     best: 0, newBest: false, earnedEmblems: 0,
     rng: RNG.make(1),
-    player: FW.Ent.makePlayer(), inv: null, frames: [],
+    player: FW.Ent.makePlayer(), inv: null, frames: [], maxFrames: CFG.MAX_FRAMES,
     enemies: [], bullets: [], ebullets: [], drops: [], mines: [], zones: [],
     particles: [], floats: [], rings: [], chains: [],
     crystals: 0, kills: 0, bossDown: 0, bossK: 0, bossAlive: 0, reactions: 0,
@@ -44,6 +44,7 @@
       v: 2, time: G.time, rngState: G.rng.state,
       mode: G.mode, stageId: G.stageId, stageTargetTime: G.stageTargetTime,
       stageBossSpawned: G.stageBossSpawned,
+      maxFrames: G.maxFrames || CFG.MAX_FRAMES,
       kills: G.kills, bossDown: G.bossDown, bossK: G.bossK, reactions: G.reactions,
       nextBossAt: G.nextBossAt, bossQueue: G.bossQueue.slice(), rewardKills: G.rewardKills,
       crystals: G.crystals, refreshCount: G.refreshCount,
@@ -55,11 +56,14 @@
         fireInterval:p.fireInterval, bulletDmg:p.bulletDmg, dashCd:p.dashCd,
         chargeBonus:p.chargeBonus || 0, pickupBonus:p.pickupBonus || 0,
         aimX:p.aimX, aimY:p.aimY, statLv:Object.assign({}, p.statLv),
+        pct: Object.assign({}, p.pct || {}),
       },
       inv: Data.serialize(G.frames, G.inv),
       shop: G.shop.map(s => ({
         kind:s.kind, kindLabel:s.kindLabel, label:s.label, desc:s.desc, price:s.price,
         color:s.color, delta:s.delta, statKey:s.statKey, itemId:s.itemId,
+        badge:s.badge, styleTag:s.styleTag, pctKey:s.pctKey, pctDelta:s.pctDelta,
+        pctItems:s.pctItems, contract:s.contract,
         part:s.part, packParts:s.packParts, sold:!!s.sold,
       })),
     };
@@ -103,10 +107,12 @@
     G.bountiesClaimed = s.bountiesClaimed || {};
     const d = Data.deserialize(s.inv);
     G.inv = d.inv; G.frames = d.frames;
+    G.maxFrames = Math.max(CFG.MAX_FRAMES, s.maxFrames || G.frames.length || CFG.MAX_FRAMES);
     G.player = Ent.makePlayer();
     const savedPlayer = s.player || {};
     Object.assign(G.player, savedPlayer);
     G.player.statLv = Object.assign({ hp:0, speed:0, dmg:0, rate:0, charge:0, pickup:0 }, savedPlayer.statLv || {});
+    G.player.pct = Object.assign(Ent.makePlayer().pct, savedPlayer.pct || {});
     G.player.chargeBonus = savedPlayer.chargeBonus || 0;
     G.player.pickupBonus = savedPlayer.pickupBonus || 0;
     G.items = (s.items || []).map(it => {
@@ -159,6 +165,7 @@
     G.bountiesClaimed = {};
     G.lastConversion = ''; G.newBest = false; G.over = false; G.victory = false; G.earnedEmblems = 0;
 
+    G.maxFrames = CFG.MAX_FRAMES;
     G.inv = Data.newInventory(G.rng, 0);
     G.frames = Data.newFrames(G.inv);
     G.player = Ent.makePlayer();
@@ -349,6 +356,7 @@
     const items = [];
     const B = CFG.BALANCE;
     const elemList = Object.keys(CFG.ELEMENTS);
+    const maxF = G.maxFrames || CFG.MAX_FRAMES;
 
     // 5 rich part cards: guarantee 1 Poetic Verse + 1 Idiom/Branch + 3 varied parts
     const versePart = Data.randomPart(G.rng, t, { kind: 'effect', isVerse: true });
@@ -362,13 +370,38 @@
     for (const p of partCards) {
       const el = Data.elementOfPart(p);
       items.push({
-        kind:'part', part:p,
+        kind:'part', part:p, styleTag:'part',
+        badge: Data.tierName(p),
         kindLabel: (p.kind === 'effect' && CFG.effect(p.id)?.isVerse ? '五言诗律' : p.kind === 'mod' && CFG.mod(p.id)?.isIdiom ? '四字成语' : '部件') + ' · ' + Data.kindLabel(p.kind),
         label: Data.tierName(p) + '·' + Data.label(p) + (el ? ' [' + el.name + ']' : ''),
         desc: Data.desc(p) + ' — ' + Data.attrNote(p),
         price: CFG.shopPrice('part', p.tier, t, r), color: el ? el.color : Data.tierColor(p),
       });
     }
+
+    // Percentage Enhancement Card (Single stat high-impact %)
+    const pctSpec = G.rng.pick(CFG.PCT_UPGRADES);
+    items.push({
+      kind:'pct_boost', styleTag:'pct',
+      pctKey: pctSpec.key, pctDelta: pctSpec.delta, badge: pctSpec.badge,
+      kindLabel: `百分比谐振 · ${pctSpec.sub}`,
+      label: `${pctSpec.name} (${pctSpec.badge})`,
+      desc: pctSpec.desc,
+      price: CFG.shopPrice('pctBoost', 1, t, r),
+      color: pctSpec.color,
+    });
+
+    // Dual-Percentage Overclock Pack
+    const dualSpec = G.rng.pick(CFG.PCT_DUAL_PACKS);
+    items.push({
+      kind:'pct_dual', styleTag:'pct_dual',
+      pctItems: dualSpec.items, badge: dualSpec.badge,
+      kindLabel: '双维百分比超频',
+      label: dualSpec.name,
+      desc: dualSpec.desc,
+      price: CFG.shopPrice('pctDual', 1, t, r),
+      color: dualSpec.color,
+    });
 
     // Element Synergy Dual Pack card
     const synElemId = G.rng.pick(elemList);
@@ -377,42 +410,67 @@
     const synMod = Data.randomPart(G.rng, t, { kind: 'mod', element: synElemId, tier: synTier });
     const synEff = Data.randomPart(G.rng, t, { kind: 'effect', element: synElemId, tier: synTier });
     items.push({
-      kind:'pack_synergy', packParts:[synMod, synEff],
+      kind:'pack_synergy', packParts:[synMod, synEff], styleTag:'synergy',
+      badge: `${synElem.glyph}×2`,
       kindLabel:'元素流派双卡组',
-      label: `${synElem.label}共鸣套組 (${Data.label(synMod)}+${Data.label(synEff)})`,
+      label: `${synElem.label}共鸣套组 (${Data.label(synMod)}+${Data.label(synEff)})`,
       desc: `一次性收入「${Data.tierName(synMod)}·${Data.label(synMod)}」与「${Data.tierName(synEff)}·${Data.label(synEff)}」，立即成型的单元素反应核心。`,
       price: Math.round(CFG.shopPrice('part', synTier, t, r) * 1.65),
       color: synElem.color,
     });
 
-    // Forge Tier-Up Card (upgrades an equipped part tier +1)
+    // Forge Tier-Up Card
     items.push({
-      kind:'forge_upgrade', kindLabel:'律令锻造', label:'在框部件升阶 +1',
+      kind:'forge_upgrade', styleTag:'arch', badge:'+1 阶',
+      kindLabel:'律令锻造', label:'在框部件升阶 +1',
       desc:'立即使一条已装备的航律部件品质跃升 +1 阶（最高遗物）；若全满则转化为 ' + B.spill.forge + ' 星尘。',
       price: CFG.shopPrice('stat', 2, t, r), color:'#FFD678',
     });
 
     const curCap = G.frames[0] ? (G.frames[0].slotCap || B.slotCapBase) : B.slotCapBase;
-    items.push({ kind:'slotCap', delta:1, kindLabel:'语法槽扩容', label:'单框块上限 +1',
+    items.push({ kind:'slotCap', delta:1, styleTag:'arch', badge:'+1 槽',
+      kindLabel:'语法槽扩容', label:'单框块上限 +1',
       desc:'为全部航律框永久增加 +1 规则块槽位（当前 ' + curCap + ' 槽，无硬性上限），可自由叠放更多成语、逻辑分支与副效果。',
       price: CFG.shopPrice('slotCap', 1, t, r), color:'#7FE3F5' });
 
-    items.push({ kind:'frame', kindLabel:'航律框', label:'新增一条规则',
-      desc:'多一个同时运转的框（当前上限 ' + CFG.MAX_FRAMES + '）；已满自动转化为遗物部件。',
-      price: CFG.shopPrice('frame', B.shopFrameTier, t, r), color:'#c1a5f2' });
+    // Concurrent Running Frame Expansion Card (frame_cap) OR new active frame
+    if (G.rng.next() < 0.58 || G.frames.length >= maxF) {
+      items.push({
+        kind:'frame_cap', delta:1, styleTag:'arch', badge:'+1 并行',
+        kindLabel:'并轨架构扩容', label:'同时运行规则上限 +1',
+        desc:`将同时运转的航律框上限自 ${maxF} 拓至 ${maxF + 1}，并立即激活 1 条新并行规则框（理论无硬上限）！`,
+        price: CFG.shopPrice('frameCap', 1, t, r), color:'#C1A5F2',
+      });
+    } else {
+      items.push({ kind:'frame', styleTag:'arch', badge:'+1 框',
+        kindLabel:'航律框', label:'新增一条规则',
+        desc:`多一个同时运转的框（当前 ${G.frames.length}/${maxF}）；已满自动转化为遗物部件。`,
+        price: CFG.shopPrice('frame', B.shopFrameTier, t, r), color:'#c1a5f2' });
+    }
 
-    items.push({ kind:'heal', kindLabel:'补给', label:'回响药剂',
+    // Mystery Relic Crate
+    items.push({
+      kind:'relic_crate', styleTag:'mystery', badge:'随机组合',
+      kindLabel:'先驱秘匣', label:'未封缄的星墟盲盒',
+      desc:'立即开启并开出随机高阶诗律/成语、百分比增幅及额外星尘补给的惊喜组合。',
+      price: CFG.shopPrice('crate', 1, t, r), color:'#FFD678',
+    });
+
+    items.push({ kind:'heal', styleTag:'supply', badge:`+${B.shopHeal}`,
+      kindLabel:'补给', label:'回响药剂',
       desc:'恢复 ' + B.shopHeal + ' 生命并附加 ' + B.shopShield + ' 护盾；已满则转星尘。',
       price: CFG.shopPrice('heal', 0, t, r), color:'#8ce0a8' });
 
     const keys = ['hp','speed','dmg','rate','charge','pickup'];
     const key = G.rng.pick(keys);
-    items.push({ kind:'stat', statKey:key, kindLabel:'属性铭刻', label: statLabel(key),
+    items.push({ kind:'stat', statKey:key, styleTag:'supply', badge:'铭刻',
+      kindLabel:'属性铭刻', label: statLabel(key),
       desc:'永久提升角色本局基础属性（最多 ' + B.statMaxLv + ' 级，满级转星尘）。',
       price: CFG.shopPrice('stat', B.shopStatTier, t, r), color:'#f0b47a' });
 
     const itemDef = G.rng.pick(CFG.ITEMS);
-    items.push({ kind:'item', itemId:itemDef.id, kindLabel:'战术道具', label:itemDef.name,
+    items.push({ kind:'item', itemId:itemDef.id, styleTag:'tactic', badge:`${itemDef.cd}s`,
+      kindLabel:'战术道具', label:itemDef.name,
       desc:itemDef.desc, price: CFG.shopPrice('item', 0, t, r), color:itemDef.color });
     G.shop = items;
   }
@@ -449,6 +507,8 @@
     grant({
       kind: it.kind, delta: it.delta, part: it.part, packParts: it.packParts,
       statKey: it.statKey, itemId: it.itemId,
+      pctKey: it.pctKey, pctDelta: it.pctDelta, pctItems: it.pctItems,
+      contract: it.contract, badge: it.badge,
       label: it.label, kindLabel: it.kindLabel, fromShop: it.kind === 'heal',
     }, '购买 ' + it.label);
     G.shop = G.shop.filter(x => !x.sold);
@@ -456,46 +516,111 @@
     Audio.play('reward');
   };
 
-  /* ---------------- 奖励 ---------------- */
+  /* ---------------- 奖励（三选一卡池 · 高多样性与高百分比占比） ---------------- */
   function rewardPool(reason) {
     const isBoss = reason === 'boss';
-    const kinds = [
-      isBoss ? 'slotCap_pack' : 'slotCap',
-      'pack_synergy',
-      'forge_upgrade',
-      'verse_card',
-      'idiom_card',
-      'frame',
-      'part',
-      'item',
-      'heal',
-      'stat',
-      'crystal',
+    // Slot 1: Architecture / Concurrent Rule Limit / Slot Capacity
+    const archPool = isBoss
+      ? ['slotCap_and_frame', 'frame_cap', 'slotCap_pack', 'forge_upgrade']
+      : ['frame_cap', 'slotCap_and_frame', 'slotCap', 'frame', 'forge_upgrade'];
+    const k1 = G.rng.pick(archPool);
+
+    // Slot 2: High-rate Percentage Scaling & Overclock styles
+    const pctPool = ['pct_boost', 'pct_boost', 'pct_dual', 'pct_dual', 'overclock_contract'];
+    const k2 = G.rng.pick(pctPool);
+
+    // Slot 3: Cultural Verse / Idiom / Synergy / Second Percentage / Relic Crate
+    const varietyPool = [
+      'verse_card', 'idiom_card', 'pack_synergy',
+      'pct_boost', 'pct_dual', 'relic_crate',
+      'item', 'heal', 'crystal',
     ];
-    const out = [];
-    while (out.length < 3 && kinds.length) {
-      const k = kinds.splice(G.rng.int(0, kinds.length - 1), 1)[0];
-      out.push(makeReward(k));
+    let k3 = G.rng.pick(varietyPool);
+    if (k3 === k2 && varietyPool.length > 1) {
+      k3 = varietyPool[(varietyPool.indexOf(k3) + 1) % varietyPool.length];
     }
-    return out;
+
+    return [makeReward(k1), makeReward(k2), makeReward(k3)];
   }
 
   function makeReward(kind) {
     const t = G.time;
     const B = CFG.BALANCE;
+    const maxF = G.maxFrames || CFG.MAX_FRAMES;
     const curCap = G.frames[0] ? (G.frames[0].slotCap || B.slotCapBase) : B.slotCapBase;
+
     switch (kind) {
+      case 'frame_cap': {
+        return {
+          kind:'frame_cap', delta:1, styleTag:'arch', badge:`${maxF}→${maxF + 1} 并行`,
+          kindLabel:'并轨架构 · 规则并发扩容',
+          label:`同时运行规则上限 +1 ＆ 激活新框`,
+          color:'#C1A5F2',
+          desc:`永久提升可同时运转的航律框上限（${maxF} → ${maxF + 1}，无硬上限），并立即增设一条并行规则框加入协同运转！`,
+        };
+      }
+      case 'slotCap_and_frame': {
+        return {
+          kind:'slotCap_and_frame', delta:1, styleTag:'arch', badge:'+1槽 & +1并行',
+          kindLabel:'双轨构型 · 槽位＆并行',
+          label:`全框 +1 槽 ＆ 并行上限 +1`,
+          color:'#7FE3F5',
+          desc:`所有航律框块容量 +1（${curCap} → ${curCap + 1} 槽），同时并行规则框上限 +1（${maxF} → ${maxF + 1}）并自动开启新框！`,
+        };
+      }
       case 'slotCap':
       case 'slotCap2': {
         const delta = kind === 'slotCap2' ? 2 : 1;
-        return { kind:'slotCap', delta, kindLabel:'语法扩展', label:'全部航律框槽位 +' + delta, color:'#7FE3F5',
+        return { kind:'slotCap', delta, styleTag:'arch', badge:`+${delta} 槽`,
+          kindLabel:'语法扩展', label:'全部航律框槽位 +' + delta, color:'#7FE3F5',
           desc:'拓展单框可同时装配的规则块容量（当前 ' + curCap + ' → ' + (curCap + delta) + ' 槽，理论无上限）！' };
       }
       case 'slotCap_pack': {
         const bonusPart = Data.randomPart(G.rng, t, { kind: G.rng.next() < 0.6 ? 'mod' : 'branch', minTier: 2 });
-        return { kind:'slotCap_pack', delta:2, part:bonusPart, kindLabel:'星核秘典 · 扩容包',
-          label:'全部槽位 +2 ＆ ' + Data.tierName(bonusPart) + '·' + Data.label(bonusPart), color:'#7FE3F5',
+        return { kind:'slotCap_pack', delta:2, part:bonusPart, styleTag:'arch', badge:'+2 槽 + 词条',
+          kindLabel:'星核秘典 · 扩容包',
+          label:'全槽 +2 ＆ ' + Data.tierName(bonusPart) + '·' + Data.label(bonusPart), color:'#7FE3F5',
           desc:'全部航律框容量 +2 槽（无上限），同时获赠「' + Data.label(bonusPart) + '」：' + Data.desc(bonusPart) };
+      }
+      case 'pct_boost': {
+        const spec = G.rng.pick(CFG.PCT_UPGRADES);
+        return {
+          kind:'pct_boost', pctKey: spec.key, pctDelta: spec.delta, styleTag:'pct',
+          badge: spec.badge,
+          kindLabel: `百分比谐振 · ${spec.sub}`,
+          label: spec.name,
+          color: spec.color,
+          desc: spec.desc,
+        };
+      }
+      case 'pct_dual': {
+        const dual = G.rng.pick(CFG.PCT_DUAL_PACKS);
+        return {
+          kind:'pct_dual', pctItems: dual.items, styleTag:'pct_dual',
+          badge: dual.badge,
+          kindLabel: '双维百分比超频卡',
+          label: dual.name,
+          color: dual.color,
+          desc: dual.desc,
+        };
+      }
+      case 'overclock_contract': {
+        return {
+          kind:'overclock_contract', styleTag:'overclock', badge:'+36% / +12%',
+          kindLabel: '超频契约 · 激进增益',
+          label: '星核逆熵超频',
+          color: '#FF9A62',
+          desc: '全规则效度暴涨 +36% 且全域暴击率 +12%，代价是本舰当前耐久轻微折损 12 点（最低保留 25 生命）。',
+        };
+      }
+      case 'relic_crate': {
+        return {
+          kind:'relic_crate', styleTag:'mystery', badge:'随机大礼',
+          kindLabel: '先驱秘匣盲盒',
+          label: '启封遗落诗律补给匣',
+          color: '#FFD678',
+          desc: '立即开出 1 枚精良以上五言诗/成语词条 + 1 项随机百分比增幅（+12%~+18%）+ 14 枚星尘晶！',
+        };
       }
       case 'pack_synergy': {
         const elemId = G.rng.pick(Object.keys(CFG.ELEMENTS));
@@ -504,19 +629,22 @@
         const modP = Data.randomPart(G.rng, t, { kind: 'mod', element: elemId, tier });
         const effP = Data.randomPart(G.rng, t, { kind: 'effect', element: elemId, tier });
         return {
-          kind:'pack_synergy', packParts:[modP, effP], kindLabel:'元素共鸣双卡',
+          kind:'pack_synergy', packParts:[modP, effP], styleTag:'synergy', badge:`${elem.glyph}×2`,
+          kindLabel:'元素共鸣双卡',
           label: `${elem.label}双子：${Data.label(modP)} + ${Data.label(effP)}`,
           color: elem.color,
           desc: `一次收入「${Data.tierName(modP)}·${Data.label(modP)}」与「${Data.tierName(effP)}·${Data.label(effP)}」，加速跨元素反应循环。`,
         };
       }
       case 'forge_upgrade':
-        return { kind:'forge_upgrade', kindLabel:'律令锻造', label:'在框部件锻造升阶 +1', color:'#FFD678',
+        return { kind:'forge_upgrade', styleTag:'arch', badge:'+1 阶',
+          kindLabel:'律令锻造', label:'在框部件锻造升阶 +1', color:'#FFD678',
           desc:'精选当前已装配的一枚低于遗物阶的语法部件直接升阶 +1，显著强化整条规则共鸣系数！' };
       case 'verse_card': {
         const vp = Data.randomPart(G.rng, t, { kind:'effect', isVerse:true, minTier: 1 });
         const el = Data.elementOfPart(vp);
-        return { kind:'part', part:vp, kindLabel:'五言诗律',
+        return { kind:'part', part:vp, styleTag:'verse', badge:'五言诗律',
+          kindLabel:'五言诗律',
           label: Data.tierName(vp) + '·' + Data.label(vp),
           color: el ? el.color : Data.tierColor(vp),
           desc: Data.desc(vp) + ' — ' + Data.attrNote(vp) };
@@ -526,37 +654,40 @@
           ? Data.randomPart(G.rng, t, { kind:'mod', isIdiom:true, minTier: 1 })
           : Data.randomPart(G.rng, t, { kind:'branch', minTier: 1 });
         const el = Data.elementOfPart(ip);
-        return { kind:'part', part:ip, kindLabel: ip.kind === 'branch' ? '逻辑分支门' : '四字成语算子',
+        return { kind:'part', part:ip, styleTag:'verse', badge: ip.kind === 'branch' ? '逻辑门' : '成语算子',
+          kindLabel: ip.kind === 'branch' ? '逻辑分支门' : '四字成语算子',
           label: Data.tierName(ip) + '·' + Data.label(ip),
           color: el ? el.color : Data.tierColor(ip),
           desc: Data.desc(ip) + ' — ' + Data.attrNote(ip) };
       }
       case 'item': {
         const itemDef = G.rng.pick(CFG.ITEMS);
-        return { kind:'item', itemId:itemDef.id, kindLabel:'战术道具', label:itemDef.name,
+        return { kind:'item', itemId:itemDef.id, styleTag:'tactic', badge:`${itemDef.cd}s`,
+          kindLabel:'战术道具', label:itemDef.name,
           color:itemDef.color, desc:itemDef.desc };
       }
       case 'frame':
-        return { kind, kindLabel:'新航律框', label:'第 ' + (G.frames.length+1) + ' 条规则', color:'#c1a5f2',
-          desc: G.frames.length < CFG.MAX_FRAMES
-            ? '新增一个与其他框同时运转的规则框（当前 ' + G.frames.length + '/' + CFG.MAX_FRAMES + '）'
+        return { kind, styleTag:'arch', badge:`#${G.frames.length + 1}`,
+          kindLabel:'新航律框', label:'第 ' + (G.frames.length+1) + ' 条规则', color:'#c1a5f2',
+          desc: G.frames.length < maxF
+            ? '新增一个与其他框同时运转的规则框（当前 ' + G.frames.length + '/' + maxF + '）'
             : '框位已满 → 自动转化为一件「遗物」品质诗律或效果部件' };
       case 'part': {
         const p = Data.randomPart(G.rng, t, { tier: RNG.pickWeighted(CFG.dropWeights(t), G.rng) });
-        return { kind, kindLabel: Data.kindLabel(p.kind), part:p, label: Data.tierName(p) + '·' + Data.label(p),
+        return { kind, styleTag:'part', badge:Data.tierName(p), kindLabel: Data.kindLabel(p.kind), part:p, label: Data.tierName(p) + '·' + Data.label(p),
           color: Data.tierColor(p), desc: Data.desc(p) + ' — ' + Data.attrNote(p) };
       }
       case 'heal':
-        return { kind, kindLabel:'补给', label:'回响修复 +' + B.rewardHeal, color:'#8ce0a8',
+        return { kind, styleTag:'supply', badge:`+${B.rewardHeal}`, kindLabel:'补给', label:'回响修复 +' + B.rewardHeal, color:'#8ce0a8',
           desc:'恢复 ' + B.rewardHeal + ' 生命与 ' + B.rewardShield + ' 护盾；已满自动转星尘' };
       case 'stat': {
         const key = G.rng.pick(['hp','speed','dmg','rate','charge','pickup']);
-        return { kind, kindLabel:'属性铭刻', statKey:key, label:statLabel(key), color:'#f0b47a',
+        return { kind, styleTag:'supply', badge:'铭刻', kindLabel:'属性铭刻', statKey:key, label:statLabel(key), color:'#f0b47a',
           desc:'提升角色本局基础战斗属性（支持充能效率与拾取范围）' };
       }
       default:
-        return { kind:'crystal', kindLabel:'星尘', label:'+' + B.rewardCrystal + ' 星尘晶',
-          color:'#f0b47a', desc:'可直接用于补给站购买成语、五言诗与槽位扩容' };
+        return { kind:'crystal', styleTag:'supply', badge:`+${B.rewardCrystal}`, kindLabel:'星尘', label:'+' + B.rewardCrystal + ' 星尘晶',
+          color:'#f0b47a', desc:'可直接用于补给站购买成语、五言诗、百分比谐振与扩容' };
     }
   }
 
@@ -577,9 +708,84 @@
     if (G.rewardPending.length && !G.over) G.offerReward(G.rewardPending.shift());
   };
 
+  function applyPctDelta(P, key, delta) {
+    if (!P.pct) P.pct = {};
+    P.pct[key] = (P.pct[key] || 0) + delta;
+    if (key === 'critDmg') {
+      P.pct.critRate = (P.pct.critRate || 0) + 0.04;
+    }
+    if (key === 'shieldEff') {
+      Ent.grantShield(G, 10);
+    }
+  }
+
   function grant(o, why) {
     const P = G.player, B = CFG.BALANCE;
     switch (o.kind) {
+      case 'frame_cap': {
+        const delta = o.delta || 1;
+        G.maxFrames = (G.maxFrames || CFG.MAX_FRAMES) + delta;
+        const f = Data.addFrame(G.frames, G.inv, G.maxFrames);
+        if (f) {
+          UI.toast(`并发上限 → ${G.maxFrames} 框 · 已开启 框#${f.id + 1}`, 'ok');
+          UI.pushLog(`${why}：同时运转规则上限拓至 ${G.maxFrames}，并新增框 #${f.id + 1}`, 'ok');
+        } else {
+          UI.toast(`并发上限提升至 ${G.maxFrames} 框`, 'ok');
+        }
+        Audio.play('reward');
+        break;
+      }
+      case 'slotCap_and_frame': {
+        Data.addSlotCap(G.frames, G.inv, o.delta || 1);
+        G.maxFrames = (G.maxFrames || CFG.MAX_FRAMES) + 1;
+        const f = Data.addFrame(G.frames, G.inv, G.maxFrames);
+        const newCap = G.frames[0] ? G.frames[0].slotCap : B.slotCapBase;
+        UI.toast(`双轨扩容 · ${newCap} 槽位 ＆ ${G.maxFrames} 并行框！`, 'ok');
+        UI.pushLog(`${why}：全框 ${newCap} 槽位且并发上限→${G.maxFrames}${f ? '，激活框#' + (f.id + 1) : ''}`, 'ok');
+        Audio.play('reward');
+        break;
+      }
+      case 'pct_boost': {
+        const key = o.pctKey || 'rulePower';
+        const delta = o.pctDelta || 0.16;
+        applyPctDelta(P, key, delta);
+        const totalPct = Math.round((P.pct[key] || 0) * 100);
+        UI.toast(`谐振生效 · ${o.label} (累计 ${key === 'dashCdr' ? '-' : '+'}${totalPct}%)`, 'ok');
+        UI.pushLog(`${why}：${o.label} ${o.badge || ''}（累计 ${totalPct}%）`, 'ok');
+        Audio.play('reward');
+        break;
+      }
+      case 'pct_dual': {
+        const list = o.pctItems || [];
+        for (const item of list) applyPctDelta(P, item.key, item.delta);
+        UI.toast(`双维超频生效 · ${o.label}`, 'ok');
+        UI.pushLog(`${why}：获得双维百分比增幅「${o.label}」`, 'ok');
+        Audio.play('reward');
+        break;
+      }
+      case 'overclock_contract': {
+        applyPctDelta(P, 'rulePower', 0.36);
+        applyPctDelta(P, 'critRate', 0.12);
+        if (P.hp > 25) P.hp = Math.max(25, P.hp - 12);
+        UI.toast('超频契约缔结 · 规则效度 +36% & 暴率 +12%', 'ok');
+        UI.pushLog(`${why}：缔结星核逆熵超频，规则伤害+36% ＆ 暴击+12%`, 'rule');
+        Audio.play('reward');
+        break;
+      }
+      case 'relic_crate': {
+        const bp = G.rng.next() < 0.5
+          ? Data.randomPart(G.rng, G.time, { kind:'effect', isVerse:true, minTier: 2 })
+          : Data.randomPart(G.rng, G.time, { kind:'mod', isIdiom:true, minTier: 2 });
+        const spec = G.rng.pick(CFG.PCT_UPGRADES);
+        applyPctDelta(P, spec.key, Math.round(spec.delta * 75) / 100);
+        G.crystals += 14;
+        const added = Data.addPart(G.inv, bp);
+        if (!added) G.crystals += B.spill.part;
+        UI.toast(`秘匣开启：${Data.label(bp)} + ${spec.name} + 14 星尘`, 'ok');
+        UI.pushLog(`${why}：盲盒开出「${Data.tierName(bp)}·${Data.label(bp)}」、${spec.name}与 14 星尘`, 'part');
+        Audio.play('reward');
+        break;
+      }
       case 'slotCap': {
         const delta = o.delta || 1;
         Data.addSlotCap(G.frames, G.inv, delta);
@@ -654,19 +860,19 @@
         break;
       }
       case 'frame': {
-        const f = Data.addFrame(G.frames, G.inv);
+        const f = Data.addFrame(G.frames, G.inv, G.maxFrames);
         if (f) {
           UI.toast('框 #' + (f.id+1) + ' 已加入，规则同时运转', 'ok');
           UI.pushLog(why + '：新增框 #' + (f.id+1), 'ok');
         } else {
           const p = Data.makePart('effect', G.rng.pick(CFG.EFFECTS).id, CFG.MAX_TIER);
           if (Data.addPart(G.inv, p)) {
-            G.lastConversion = '框位已满 → 转化为「遗物·' + Data.label(p) + '」效果部件';
+            G.lastConversion = '并发框已满 → 转化为「遗物·' + Data.label(p) + '」效果部件';
           } else {
             G.crystals += B.spill.frame;
-            G.lastConversion = '框位与库均满 → 转化为 +' + B.spill.frame + ' 星尘晶';
+            G.lastConversion = '并发框与库均满 → 转化为 +' + B.spill.frame + ' 星尘晶';
           }
-          UI.toast('框位已满 → 已转化遗物部件', 'swap');
+          UI.toast('并发框已满 → 已转化遗物部件', 'swap');
           UI.pushLog(G.lastConversion, 'swap');
         }
         Audio.play('reward');

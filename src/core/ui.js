@@ -32,6 +32,8 @@
     shieldMax: CFG.PLAYER.shieldMax,
     dashCd: 0,
     dashCdMax: CFG.PLAYER.dashCd,
+    maxFrames: CFG.MAX_FRAMES,
+    pct: {},
     nextBossFmt: '01:15',
     nextBossProg: 0,
     bossPending: 0,
@@ -80,6 +82,9 @@
     lastHud = now;
 
     const p = game.player;
+    const pct = p.pct || {};
+    const shieldMax = Math.round(CFG.PLAYER.shieldMax * (1 + (pct.shieldEff || 0) * 0.68));
+    const dashCdMax = CFG.PLAYER.dashCd * Math.max(0.35, 1 - (pct.dashCdr || 0));
     const bossInt = (game.stageMod && game.stageMod.bossInterval) || CFG.BOSS_INTERVAL;
     const next = Math.max(0, game.nextBossAt - game.time);
     const st = game.stageId ? CFG.stageDef(game.stageId) : null;
@@ -102,9 +107,11 @@
       hp: Math.ceil(p.hp),
       hpMax: p.hpMax,
       shield: Math.ceil(p.shield),
-      shieldMax: CFG.PLAYER.shieldMax,
+      shieldMax,
       dashCd: p.dashCd,
-      dashCdMax: CFG.PLAYER.dashCd,
+      dashCdMax,
+      maxFrames: game.maxFrames || CFG.MAX_FRAMES,
+      pct: { ...pct },
       nextBossFmt: game.bossQueue.length ? '待登场 ' + game.bossQueue.length + ' 位' : fmt(next),
       nextBossProg: 1 - Math.min(1, next / bossInt),
       bossPending: game.bossQueue.length,

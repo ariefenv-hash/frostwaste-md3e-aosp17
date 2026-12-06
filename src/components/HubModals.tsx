@@ -6,6 +6,7 @@ import {
   KeyRound,
   Lock,
   Play,
+  Rocket,
   Sparkles,
   Star,
   Trophy,
@@ -26,7 +27,7 @@ import {
   SpacecraftIcon,
 } from '../aosp';
 
-export type HubSection = 'campaign' | 'meta' | 'codex' | 'quests' | 'puzzle';
+export type HubSection = 'quickstart' | 'campaign' | 'meta' | 'codex' | 'quests' | 'puzzle';
 
 export interface HubModalsProps {
   snapshot: any;
@@ -107,6 +108,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
   const UI = FW.UI;
 
   const [codexTab, setCodexTab] = useState<'lore' | 'elements' | 'grammar' | 'world'>('lore');
+  const [quickIdx, setQuickIdx] = useState<number>(0);
 
   // Puzzle 1: Verse Assembly
   const [p1Cond, setP1Cond] = useState<string>('boss');
@@ -190,12 +192,16 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
   };
 
   const titleMap: Record<HubSection, string> = {
+    quickstart: '快速上手 · 领航员简明手册',
     campaign: '闯关星章 · 航道作战图',
     meta: '长期养成 · 星徽枢核',
     codex: '星墟设定集 · 万象图鉴',
     quests: '悬赏与长契任务',
     puzzle: '先驱者秘钥解密室',
   };
+
+  const quickPresets: any[] = CFG.QUICK_PRESETS || [];
+  const activePreset = quickPresets[quickIdx] || quickPresets[0];
 
   return (
     <AospDialog
@@ -217,6 +223,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
           value={section}
           onChange={(v) => UI.openModal(v)}
           items={[
+            { id: 'quickstart', label: '快速上手', icon: <Rocket size={14} /> },
             { id: 'campaign', label: '闯关星章', icon: <Compass size={14} /> },
             { id: 'meta', label: '长期养成', badge: `${metaState?.emblems ?? 0}`, icon: <Sparkles size={14} /> },
             { id: 'codex', label: '设定集', icon: <BookOpen size={14} /> },
@@ -230,6 +237,162 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
           ]}
         />
       </div>
+
+      {/* SECTION 0: QUICK START GUIDE & BUILD SIMULATOR */}
+      {section === 'quickstart' && (
+        <AospStretchList className="max-h-[470px] pr-0.5">
+          <div className="flex flex-col gap-3.5">
+            {/* Three-step orbital flight overview */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              <AospCard variant="filled" className="p-3.5">
+                <div className="font-mono-code text-[11px] font-semibold" style={{ color: 'var(--md-sys-color-primary)' }}>
+                  STEP 01 · 双端机动与主动道具
+                </div>
+                <div className="text-[14px] font-semibold mt-1">飞船自动索敌，专注走位与节奏</div>
+                <div className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                  键鼠用 <b style={{ color: 'var(--md-sys-color-on-surface)' }}>WASD/方向键</b> 机动、<b style={{ color: 'var(--md-sys-color-on-surface)' }}>空格</b> 跃迁无敌；触屏用左下虚拟摇杆。数字键 <b style={{ color: 'var(--md-sys-color-on-surface)' }}>1/2/3</b> 触发战术道具，随时点右上角 <b style={{ color: 'var(--md-sys-color-on-surface)' }}>直接结算</b> 收束战局。
+                </div>
+              </AospCard>
+
+              <AospCard variant="filled" className="p-3.5">
+                <div className="font-mono-code text-[11px] font-semibold" style={{ color: 'var(--md-sys-color-primary)' }}>
+                  STEP 02 · 多块航律自由拼句
+                </div>
+                <div className="text-[14px] font-semibold mt-1">像写指令一样编织诗律武器</div>
+                <div className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                  按 <b style={{ color: 'var(--md-sys-color-on-surface)' }}>E</b> 暂停世界：单条航律框由「条件 → 逻辑分支 → 多枚成语/元素 → 主/副五言诗 → 段数」构成。单框初始 8 槽且局内可扩槽，还可抽卡提升<b style={{ color: 'var(--md-sys-color-on-surface)' }}>同时运行规则框上限</b>！
+                </div>
+              </AospCard>
+
+              <AospCard variant="filled" className="p-3.5">
+                <div className="font-mono-code text-[11px] font-semibold" style={{ color: 'var(--md-sys-color-tertiary)' }}>
+                  STEP 03 · 异色反应与百分比滚雪球
+                </div>
+                <div className="text-[14px] font-semibold mt-1">双元素塌缩 + 多维百分比叠乘</div>
+                <div className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                  令不同规则框分别附着「霜·烬·雷·汐·曜」，敌人身上双色交会必触发超导/爆裂等反应；遗物三选一提供大量<b style={{ color: 'var(--md-sys-color-on-surface)' }}>百分比谐振卡与超频卡</b>，几何级放大战力。
+                </div>
+              </AospCard>
+            </div>
+
+            {/* Interactive Preset Syntax Simulator */}
+            {activePreset && (
+              <AospCard variant="tonal" className="p-4 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[14px] font-semibold">实时语法流派试算台（点选预设查看组法）</div>
+                    <div className="text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                      新手可直接照此句式在「多块语法编排」内点选或拖拽复现
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto aosp-scroll">
+                    <AospButtonGroup
+                      size="sm"
+                      value={String(quickIdx)}
+                      onChange={(v) => setQuickIdx(Number(v))}
+                      options={quickPresets.map((p, idx) => ({
+                        value: String(idx),
+                        label: p.title.split('（')[0],
+                      }))}
+                    />
+                  </div>
+                </div>
+
+                <div
+                  className="p-3 flex flex-col gap-2"
+                  style={{
+                    borderRadius: 'calc(14px * var(--m3e-shape-scale, 1))',
+                    backgroundColor: 'var(--md-sys-color-surface-container-high)',
+                    border: `1px solid color-mix(in srgb, ${activePreset.color} 45%, transparent)`,
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[14px] font-semibold" style={{ color: activePreset.color }}>
+                      {activePreset.title}
+                    </span>
+                    <span className="font-mono-code text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                      {activePreset.tag} · {activePreset.reaction}
+                    </span>
+                  </div>
+
+                  {/* Visual Syntax Tokens */}
+                  <div className="flex flex-wrap items-center gap-1.5 text-[12px] sm:text-[13px]">
+                    <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>当</span>
+                    <span className="px-2.5 py-1 font-medium" style={{ borderRadius: '8px', backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}>
+                      {activePreset.cond}
+                    </span>
+                    <span className="px-2.5 py-1 font-medium" style={{ borderRadius: '8px', backgroundColor: 'var(--md-sys-color-surface-container-highest)', color: 'var(--md-sys-color-primary)' }}>
+                      〔{activePreset.branch}〕
+                    </span>
+                    {(activePreset.mods || []).map((m: string, i: number) => (
+                      <span key={i} className="px-2.5 py-1 font-medium" style={{ borderRadius: '8px', backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}>
+                        + {m}
+                      </span>
+                    ))}
+                    <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>→</span>
+                    <span className="px-2.5 py-1 font-display font-bold" style={{ borderRadius: '8px', backgroundColor: 'var(--md-sys-color-primary-container)', color: 'var(--md-sys-color-on-primary-container)' }}>
+                      {activePreset.effect}
+                    </span>
+                    <span className="px-2 py-1 text-[11px]" style={{ borderRadius: '8px', backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}>
+                      副效：{activePreset.altEffect}
+                    </span>
+                    <span className="px-2 py-1 font-mono-code text-[11px]" style={{ borderRadius: '8px', backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}>
+                      {activePreset.segments}
+                    </span>
+                  </div>
+
+                  <div className="text-[12px] leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                    战术机理：{activePreset.playstyle}
+                  </div>
+                </div>
+              </AospCard>
+            )}
+
+            {/* Five Element Reactions Quick Matrix */}
+            <AospCard variant="filled" className="p-3.5">
+              <div className="text-[13px] font-semibold mb-2">五行相克共鸣速查（任意双色交会必触发）</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                {CFG.REACTIONS.map((rx: any) => (
+                  <div
+                    key={rx.id}
+                    className="p-2.5"
+                    style={{
+                      borderRadius: '10px',
+                      backgroundColor: 'var(--md-sys-color-surface-container-highest)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between text-[12px] font-semibold">
+                      <span style={{ color: rx.color }}>{rx.name}</span>
+                      <span className="font-mono-code text-[10px]">×{rx.mult}</span>
+                    </div>
+                    <div className="font-mono-code text-[10px] mt-0.5" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                      {CFG.element(rx.pair[0])?.name} + {CFG.element(rx.pair[1])?.name}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </AospCard>
+
+            {/* Quick Launch CTAs */}
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              {started ? (
+                <AospButton variant="filled" size="md" onClick={() => UI.openAssemble('assemble')}>
+                  进入多块语法编排
+                </AospButton>
+              ) : (
+                <>
+                  <AospButton variant="tonal" size="md" icon={<Compass size={15} />} onClick={() => UI.openModal('campaign')}>
+                    选择闯关星章
+                  </AospButton>
+                  <AospButton variant="filled" size="md" icon={<Play size={15} />} onClick={() => UI.start({ mode: 'endless' })}>
+                    立即开启无尽漂流
+                  </AospButton>
+                </>
+              )}
+            </div>
+          </div>
+        </AospStretchList>
+      )}
 
       {/* SECTION 1: CAMPAIGN STAGES */}
       {section === 'campaign' && (
@@ -483,7 +646,12 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
                           {el.label}（{el.name}）
                         </span>
                       </div>
-                      <div className="text-[12px] mt-1.5 leading-relaxed">{el.summary}</div>
+                      {el.motto && (
+                        <div className="font-display text-[12px] mt-1" style={{ color: el.color }}>
+                          「{el.motto}」
+                        </div>
+                      )}
+                      <div className="text-[12px] mt-1 leading-relaxed">{el.summary}</div>
                       <div className="text-[11px] mt-1.5" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
                         协同建议：{el.synergy}
                       </div>

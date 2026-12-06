@@ -11,21 +11,26 @@
     { name: '遗物', q: 2.60, color: '#f0b47a' },
   ];
 
-  /* 五大元素体系 + 直观属性说明 */
+  /* 五大元素体系 + 诗意铭文与直观属性说明 */
   const ELEMENTS = {
     frost:  { id:'frost',  name:'霜', label:'寒霜', glyph:'❄', color:'#7FE3F5',
+      motto:'凛雪封轨，万象俱寂',
       summary:'命中使敌人迟缓 35%（持续 2.2s）并附着「霜印」',
       synergy:'配「雷」触发超导碎甲（破防+30%易伤）；配「烬」触发寒热爆裂。' },
     ember:  { id:'ember',  name:'烬', label:'余烬', glyph:'炎', color:'#FF9A62',
+      motto:'星火燎原，灼铁成灰',
       summary:'点燃目标，2.4s 内持续造成 45% 基础灼烧伤害并附着「烬印」',
       synergy:'配「霜」触发寒热爆裂；配「曜」触发耀斑日冕（高额范围灼穿）。' },
     volt:   { id:'volt',   name:'雷', label:'紫电', glyph:'电', color:'#C9A7FF',
+      motto:'雷霆瞬逝，百骸皆痹',
       summary:'命中引动短距电弧并造成 0.35s 麻痹顿挫，附着「雷印」',
       synergy:'配「汐」触发感电导流（连跳回盾）；配「霜」触发超导碎甲。' },
     tide:   { id:'tide',   name:'汐', label:'沧汐', glyph:'汐', color:'#66DFB8',
+      motto:'潮汐往复，纳川成盾',
       summary:'微弱牵引周围敌人聚拢，并每次回复 2.5 点偏导护盾，附着「汐印」',
       synergy:'配「雷」触发感电导流；配「曜」触发月潮回响（加速全框冷却）。' },
     astral: { id:'astral', name:'曜', label:'太曜', glyph:'曜', color:'#FFD678',
+      motto:'曜芒穿阵，破壁无阻',
       summary:'无视部分抗性，暴击率 +20%（1.55× 暴伤）并附着「曜印」',
       synergy:'配「汐」触发月潮回响；配「烬」触发耀斑日冕。' },
   };
@@ -33,15 +38,15 @@
   /* 跨元素组合共鸣表（任意双元素相遇必有反应，5 组签名配对额外强化） */
   const REACTIONS = [
     { pair:['frost','volt'],  id:'superconduct', name:'超导碎甲', color:'#9CE8FF', mult:1.45,
-      desc:'霜雷共鸣：炸开寒电冲击波，并使范围内敌人 4 秒内受击增伤 +30%。' },
+      desc:'霜雷相搏：寒电激波击碎敌甲晶格，4 秒内全源受击增伤 +30%。' },
     { pair:['frost','ember'], id:'thermalshock', name:'寒热爆裂', color:'#FFB08A', mult:1.68,
-      desc:'霜烬剧变：冷热对冲引发高能爆震，对大范围敌群造成双倍震荡伤害。' },
+      desc:'冰火对冲：极冷骤遇星焰引发真空震荡爆轰，席卷大范围敌群。' },
     { pair:['volt','tide'],   id:'electrocharge', name:'感电导流', color:'#80F2D8', mult:1.25,
-      desc:'雷汐传导：在近邻敌人间导电弹跳 3 次，每次导电为玩家回复 5 点偏导盾。' },
+      desc:'雷汐贯流：电弧借潮汐连跳 3 次，每次导电皆回充 5 点偏导护盾。' },
     { pair:['ember','astral'],id:'solarflare',   name:'耀斑日冕', color:'#FFE07D', mult:1.78,
-      desc:'烬曜焚空：日冕星焰横扫并击退附近敌人，附带强力破甲与灼烧。' },
+      desc:'烬曜焚空：日冕星焰横扫并强力击退环伺敌阵，破甲兼灼穿。' },
     { pair:['tide','astral'], id:'lunarburst',   name:'月潮回响', color:'#B4DCFF', mult:1.30,
-      desc:'汐曜同辉：立即为所有航律框推进 0.4s 充能进度，并修复 5 点耐久。' },
+      desc:'汐曜同辉：星潮谐振为全部航律框推进 0.4s 充能，并修复 5 点舰体。' },
   ];
 
   const CONDS = [
@@ -311,6 +316,96 @@
       unlockHint:'全章制霸，永久提升星徽掉落' },
   ];
 
+  /* 百分比谐振增幅卡池（高出现率 · 多种样式与数值维度） */
+  const PCT_UPGRADES = [
+    { key:'rulePower',   delta:0.18, badge:'+18%', name:'律令谐振增幅', sub:'规则效度', color:'#7FE3F5',
+      desc:'全航律框规则伤害与诗律/护盾/修复效度永久提升 +18%。' },
+    { key:'reactDmg',    delta:0.28, badge:'+28%', name:'五行坍缩触媒', sub:'反应倍率', color:'#FFB08A',
+      desc:'所有跨元素共鸣反应（超导/爆裂/导流/耀斑/月潮）伤害提升 +28%。' },
+    { key:'critRate',    delta:0.10, badge:'+10%', name:'星芒暴击校准', sub:'全域暴率', color:'#FFD678',
+      desc:'全源攻击（主炮与规则）附加 +10% 暴击率，暴击时联动触发「星芒暴击」。' },
+    { key:'critDmg',     delta:0.32, badge:'+32%', name:'裂隙暴伤超乘', sub:'暴击倍率', color:'#FFE07D',
+      desc:'暴击伤害倍率增加 +32%，并额外附加 +4% 全域暴击率。' },
+    { key:'chargeRate',  delta:0.16, badge:'+16%', name:'时序时钟超频', sub:'充能速率', color:'#9CE8FF',
+      desc:'全框时间周期类触发器与充能流逝效率加快 +16%。' },
+    { key:'fireRate',    delta:0.20, badge:'+20%', name:'光子齐射调频', sub:'主炮射速', color:'#C9A7FF',
+      desc:'舰首光子主炮射速提升 +20%，飞速驱动「光束命中」条件链。' },
+    { key:'bulletDmg',   delta:0.24, badge:'+24%', name:'高能聚束棱镜', sub:'主炮威能', color:'#A8E6FF',
+      desc:'普攻光子束基础伤害永久提升 +24%。' },
+    { key:'shieldEff',   delta:0.22, badge:'+22%', name:'偏导矩阵扩容', sub:'护盾折算', color:'#66DFB8',
+      desc:'所有来源获取的偏导护盾提升 +22%，且护盾上限同步扩增 +15%。' },
+    { key:'dashCdr',     delta:0.18, badge:'-18%', name:'曲率脉冲电容', sub:'跃迁缩减', color:'#80F2D8',
+      desc:'主动跃迁冲刺冷却时间缩短 18%，提升躲避机动与「跃迁收步」频率。' },
+    { key:'crystalGain', delta:0.28, badge:'+28%', name:'星尘富集磁网', sub:'资源采集', color:'#F0B47A',
+      desc:'拾取星尘晶数量额外 +28%，同时扩大掉落物磁吸范围 +15%。' },
+    { key:'moveSpeed',   delta:0.15, badge:'+15%', name:'矢量尾焰推力', sub:'引擎航速', color:'#8CE0A8',
+      desc:'飞船巡航航速提升 +15%，加快风筝节奏与「星域巡航」计数。' },
+  ];
+
+  const PCT_DUAL_PACKS = [
+    { id:'dual_fire',   name:'双核火力协奏', badge:'+14%×2', color:'#FF9A62',
+      items:[{ key:'rulePower', delta:0.14 }, { key:'fireRate', delta:0.14 }],
+      desc:'同时赋予 规则效度 +14% 与 主炮射速 +14%，文武律令双线共振。' },
+    { id:'dual_react',  name:'太曜元素轰鸣', badge:'+22%/+8%', color:'#FFD678',
+      items:[{ key:'reactDmg', delta:0.22 }, { key:'critRate', delta:0.08 }],
+      desc:'同时赋予 元素反应伤害 +22% 与 全域暴击率 +8%，引爆双相共鸣链。' },
+    { id:'dual_orbit',  name:'曲率矢量护航', badge:'+13%/-15%', color:'#66DFB8',
+      items:[{ key:'moveSpeed', delta:0.13 }, { key:'dashCdr', delta:0.15 }],
+      desc:'同时赋予 巡航移速 +13% 与 跃迁冷却 -15%，打造灵动风筝飞船。' },
+    { id:'dual_aegis',  name:'汐盾生灭闭环', badge:'+20%/+14%', color:'#7FE3F5',
+      items:[{ key:'shieldEff', delta:0.20 }, { key:'chargeRate', delta:0.14 }],
+      desc:'同时赋予 护盾折算效力 +20% 与 规则充能 +14%，稳固铁壁反击流。' },
+    { id:'dual_wealth', name:'先驱丰饶协议', badge:'+24%/+18%', color:'#F0B47A',
+      items:[{ key:'crystalGain', delta:0.24 }, { key:'bulletDmg', delta:0.18 }],
+      desc:'同时赋予 星尘采集 +24% 与 主炮伤害 +18%，商店购物快人一步。' },
+  ];
+
+  /* 快速上手交互流派试算预设 */
+  const QUICK_PRESETS = [
+    {
+      id: 'qp_superconduct',
+      title: '霜雷超导流（破甲群爆）',
+      tag: '新人稳健首选',
+      cond: '每隔片刻',
+      branch: '若带印记则引爆',
+      mods: ['电光石火 (雷)', '凝霜附魔 (霜)'],
+      effect: '寒星落九天',
+      altEffect: '惊雷裂苍穹',
+      segments: '3 段',
+      reaction: '霜 × 雷 = 超导碎甲 (+30% 易伤)',
+      color: '#7FE3F5',
+      playstyle: '周期性降下冰陨先铺「霜印」，电光石火加速冷却并在连段交替释放「紫电」，无需手忙脚乱即可全自动打出破甲易伤爆炸！',
+    },
+    {
+      id: 'qp_pierce',
+      title: '长风破阵流（直线贯通）',
+      tag: 'Boss 攻坚特化',
+      cond: '光束命中',
+      branch: '若遇强敌则贯破',
+      mods: ['百步穿杨 (曜)', '一气呵成'],
+      effect: '长风破万里',
+      altEffect: '星落万象明',
+      segments: '4 段',
+      reaction: '太曜暴击触发「星芒暴击」循环',
+      color: '#FFD678',
+      playstyle: '主炮命中自动堆满计数，随后以每段递增 +15% 的倍率连射高穿透太曜长枪，直接贯穿杂兵潮直取后排哨艇与星核本体。',
+    },
+    {
+      id: 'qp_shield',
+      title: '汐盾永动流（护盾反伤）',
+      tag: '高压生存反打',
+      cond: '护盾生灭',
+      branch: '若满盾强攻否则护主',
+      mods: ['移花接木 (汐)', '连珠妙语 (汐)'],
+      effect: '孤舟横野渡',
+      altEffect: '偏导护盾',
+      segments: '2 段',
+      reaction: '配雷/曜框触发感电导流 / 月潮回响',
+      color: '#66DFB8',
+      playstyle: '利用「移花接木」将伤害转为偏导护盾，无盾危急时分支门自动切副效果回盾，有盾时则强化 35% 震退清场。',
+    },
+  ];
+
   /* 平衡数值集中区 */
   const BALANCE = {
     enemyCap: 155,
@@ -325,11 +420,11 @@
     refreshBase: 8, refreshStep: 6,
     startCrystals: 14,
     rewardHeal: 35, rewardShield: 15, shopHeal: 40, shopShield: 12,
-    rewardCrystal: 32, statMaxLv: 8,
+    rewardCrystal: 36, statMaxLv: 8,
     statHp: 14, statSpeed: 12, statDmg: 2, statRate: 0.025, statRateMin: 0.16,
     statCharge: 0.10, statPickup: 32,
     slotCapBase: 8, slotCapMax: Infinity,
-    spill: { frame:22, part:12, heal:10, stat:16, healFull:10, slotCap:24, forge:24, pack:28 },
+    spill: { frame:22, part:12, heal:10, stat:16, healFull:10, slotCap:24, forge:24, pack:28, frameCap:32 },
   };
 
   const CFG = {
@@ -365,6 +460,7 @@
     },
 
     TIERS, ELEMENTS, REACTIONS, CONDS, BRANCHES, MODS, EFFECTS, BIOMES, ENEMIES, FAMILIES, ITEMS, STAGES, BALANCE,
+    PCT_UPGRADES, PCT_DUAL_PACKS, QUICK_PRESETS,
     MAX_TIER: TIERS.length - 1,
     COUNT_BASES: [1, 2, 3, 4, 5, 6],
 
@@ -399,7 +495,7 @@
       ampLinear: 0.12, ampCross: 0.22,
       thrExp: 0.35, segLinear: 0.28, segExp: 0.5, costPow: 1.15, countCostMul: 0.8,
     },
-    SHOP_BASE: { part: 18, frame: 115, heal: 22, stat: 40, slotCap: 68, item: 34 },
+    SHOP_BASE: { part: 18, frame: 115, heal: 22, stat: 40, slotCap: 68, item: 34, frameCap: 96, pctBoost: 36, pctDual: 54, crate: 46 },
     DROP_EARLY: [0.54, 0.30, 0.11, 0.04, 0.01],
     DROP_LATE:  [0.05, 0.18, 0.30, 0.30, 0.17],
     DROP_DRIFT: 420,

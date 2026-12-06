@@ -14,6 +14,7 @@ import {
   Trophy,
   Flag,
   Home,
+  Rocket,
 } from 'lucide-react';
 import {
   A16PatchEmblem,
@@ -29,7 +30,7 @@ export interface GameModalsProps {
   snapshot: any;
 }
 
-const HUB_SECTIONS: HubSection[] = ['campaign', 'meta', 'codex', 'quests', 'puzzle'];
+const HUB_SECTIONS: HubSection[] = ['quickstart', 'campaign', 'meta', 'codex', 'quests', 'puzzle'];
 
 export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
   const { modal, hasSave, muted, newBest, victory, game, meta } = snapshot;
@@ -60,7 +61,7 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
             className="text-[11px] font-mono-code tracking-[0.18em] uppercase"
             style={{ color: 'var(--md-sys-color-primary)' }}
           >
-            {CFG.SUB} · 五言律令 · MATERIAL YOU
+            {CFG.SUB} · 五言铸律 · MATERIAL YOU
           </div>
           <h1 className="font-display text-[28px] sm:text-[34px] font-bold tracking-tight mt-0.5">
             {CFG.NAME}
@@ -92,19 +93,19 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
           <AospCard variant="filled" className="w-full text-left p-3.5 sm:p-4 mt-4 flex flex-col gap-1.5 text-[12px] sm:text-[13px]">
             <div>
               <span className="font-semibold" style={{ color: 'var(--md-sys-color-primary)' }}>
-                1. 多块语法框
+                1. 活体多块律令
               </span>{' '}
-              · 单框可自由组入「条件 + 逻辑分支 + 多枚成语/元素 + 主/副五言诗效果 + 段数」，初始 8 格且局内升级可无限扩容。
+              · 单框自由编排「条件 + 逻辑分支 + 多枚成语/元素 + 主/副五言诗 + 段数」，单框初始 8 槽无上限，局内还可拓宽并行规则框上限。
             </div>
             <div>
               <span className="font-semibold" style={{ color: 'var(--md-sys-color-primary)' }}>
-                2. 五行共鸣与清晰注解
+                2. 五行共鸣与高倍率谐振
               </span>{' '}
-              · 霜·烬·雷·汐·曜异色交汇必触发超导/爆裂/导流等元素反应，所有部件皆附实战解说。
+              · 霜·烬·雷·汐·曜异相交汇必触发超导/爆裂/耀斑等反应，并配合多维百分比谐振卡持续放大暴击、反应与充能倍率。
             </div>
             <div>
               <span className="font-semibold" style={{ color: 'var(--md-sys-color-primary)' }}>
-                3. 闯关 · 长契 · 道具 · 解密
+                3. 闯关星章 · 长契 · 道具 · 秘钥解密
               </span>{' '}
               · 推进五大星章累积永久「星徽」，解锁开局并行框、槽位扩容与主动战术道具。
             </div>
@@ -151,6 +152,14 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
 
           {/* Hub Sub-Systems Row */}
           <div className="flex flex-wrap items-center justify-center gap-2 mt-2.5 w-full">
+            <AospButton
+              variant="tonal"
+              size="sm"
+              icon={<Rocket size={14} />}
+              onClick={() => UI.openModal('quickstart')}
+            >
+              快速上手
+            </AospButton>
             <AospButton
               variant="outlined"
               size="sm"
@@ -229,6 +238,14 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
             <AospButton
               variant="outlined"
               size="sm"
+              icon={<Rocket size={14} />}
+              onClick={() => UI.openModal('quickstart')}
+            >
+              快速上手
+            </AospButton>
+            <AospButton
+              variant="outlined"
+              size="sm"
               icon={<Flag size={14} />}
               onClick={() => UI.quickSettle()}
             >
@@ -258,7 +275,7 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
     );
   }
 
-  /* ---------------- HUB MODALS (CAMPAIGN / META / CODEX / QUESTS / PUZZLE) ---------------- */
+  /* ---------------- HUB MODALS (QUICKSTART / CAMPAIGN / META / CODEX / QUESTS / PUZZLE) ---------------- */
   if (HUB_SECTIONS.includes(modal as HubSection)) {
     return <HubModals snapshot={snapshot} section={modal as HubSection} />;
   }
@@ -268,44 +285,72 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
     return (
       <AospDialog
         open
-        maxWidth={800}
+        maxWidth={840}
         closeOnScrim={false}
         showCloseButton={false}
         icon={<A16PatchEmblem size={24} />}
         title="遗物匣开启 · 三选一"
-        subtitle={`${game.rewardReason || '阶段奖励'} · 任何奖励永不作废`}
+        subtitle={`${game.rewardReason || '阶段奖励'} · 百分比谐振 / 并行扩容 / 五言诗律`}
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 py-1">
-          {(game.rewardOptions || []).map((o: any, idx: number) => (
-            <AospCard key={idx} variant="tonal" className="p-4 flex flex-col justify-between gap-4">
-              <div>
-                <div
-                  className="flex items-center gap-1.5 text-[11px] font-mono-code"
-                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                >
-                  <Sparkles size={13} style={{ color: o.color || 'var(--md-sys-color-primary)' }} />
-                  {o.kindLabel}
-                </div>
-                <div className="text-[17px] font-semibold mt-1" style={{ color: o.color }}>
-                  {o.label}
-                </div>
-                <div
-                  className="text-[12px] mt-2 leading-relaxed"
-                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                >
-                  {o.desc}
-                </div>
-              </div>
-              <AospButton
-                variant="filled"
-                size="md"
-                className="w-full"
-                onClick={() => UI.pickReward(idx)}
+          {(game.rewardOptions || []).map((o: any, idx: number) => {
+            const isPct = o.styleTag === 'pct' || o.styleTag === 'pct_dual' || o.styleTag === 'overclock';
+            const isArch = o.styleTag === 'arch';
+            const isSpecial = isPct || isArch || o.styleTag === 'mystery' || o.styleTag === 'synergy';
+            return (
+              <AospCard
+                key={idx}
+                variant={isSpecial ? 'tonal' : 'filled'}
+                className="p-4 flex flex-col justify-between gap-4"
+                style={{
+                  border: isPct
+                    ? `1.5px solid color-mix(in srgb, ${o.color || 'var(--md-sys-color-primary)'} 60%, transparent)`
+                    : isArch
+                      ? '1.5px solid color-mix(in srgb, var(--md-sys-color-primary) 55%, transparent)'
+                      : undefined,
+                }}
               >
-                领取
-              </AospButton>
-            </AospCard>
-          ))}
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div
+                      className="flex items-center gap-1.5 text-[11px] font-mono-code"
+                      style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                    >
+                      <Sparkles size={13} style={{ color: o.color || 'var(--md-sys-color-primary)' }} />
+                      <span>{o.kindLabel}</span>
+                    </div>
+                  </div>
+
+                  {o.badge && (
+                    <div
+                      className="font-mono-code text-[22px] sm:text-[24px] font-bold tabular-nums leading-none mt-2"
+                      style={{ color: o.color || 'var(--md-sys-color-primary)' }}
+                    >
+                      {o.badge}
+                    </div>
+                  )}
+
+                  <div className="text-[16px] font-semibold mt-1.5" style={{ color: o.badge ? 'var(--md-sys-color-on-surface)' : o.color }}>
+                    {o.label}
+                  </div>
+                  <div
+                    className="text-[12px] mt-2 leading-relaxed"
+                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                  >
+                    {o.desc}
+                  </div>
+                </div>
+                <AospButton
+                  variant={isPct || isArch ? 'filled' : 'tonal'}
+                  size="md"
+                  className="w-full"
+                  onClick={() => UI.pickReward(idx)}
+                >
+                  {o.styleTag === 'overclock' ? '缔结超频' : '收入囊中'}
+                </AospButton>
+              </AospCard>
+            );
+          })}
         </div>
       </AospDialog>
     );

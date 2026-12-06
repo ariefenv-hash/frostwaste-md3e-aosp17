@@ -40,6 +40,8 @@ function readUiSnapshot() {
       shieldMax: 85,
       dashCd: 0,
       dashCdMax: 2.4,
+      maxFrames: 6,
+      pct: {},
       nextBossFmt: '01:15',
       nextBossProg: 0,
       bossPending: 0,
