@@ -1,5 +1,7 @@
 # 按 AOSP 17 原码补齐记录
 
+> **指代约定**：本文所称「本仓」= `frostwaste-md3e-aosp17`（别称「星墟 A17」）；「航志」是 `frostwaste-md3e`（另一独立仓）的别称，与本文无关。
+
 基准：`android-17.0.0_r1`（tag `94b4c163`）。真源仓：`ariefenv-hash/md3e-aosp-sources`
 （`A17_SOURCES.tsv` / `aosp17/`，103 文件逐文件 sha256）。
 

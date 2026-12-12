@@ -4,6 +4,11 @@
 > 官方 Web 版（`@material/web`、官网曲线表）已为浏览器做过取舍，**只作旁证**；
 > 类原生系统实现可作同源验证，冲突以 AOSP 17 为准。
 
+> **仓库别称（指代约定，避免与相邻仓混淆）**
+> - **「航志」** = `frostwaste-md3e`（另一个独立仓库，MD3 Expressive 全量 Vite 版 · https://ariefenv-hash.github.io/frostwaste-md3e/），**不是本仓**。
+> - **本仓** `ariefenv-hash/frostwaste-md3e-aosp17` 简称 **「星墟 A17」**（亦可称「AOSP17 版」），线上 https://ariefenv-hash.github.io/frostwaste-md3e-aosp17/ 。
+> - 「星墟 · 轨道航志 / ORBITAL DRIFT」是**游戏作品名**（D 层设定），「航志包 / 航志宋韵」等是仓内功能与字体名；它们都不是仓库别称，提到仓库时请用上面的简称。
+
 来源：用户上传 `frostwaste-md3e-aosp17.zip`（历史初版 67 条目；上一审计包 77 条目；本第 12 轮包 92 条目）。本仓为**排除模板 + 按原码补齐**后的版本，
 与既有 `frostwaste-md3e` 仓相互独立，未覆盖、未合并。
 
