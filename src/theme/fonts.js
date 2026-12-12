@@ -1,14 +1,18 @@
-/* fonts.js —— 航志宋韵字体编排与可变轴矩阵层
+/* fonts.js —— 航志宋韵字体编排与可变轴矩阵层（第 14 轮字体落地）
    ------------------------------------------------------------------
-   来源：资源仓 md3e-try 第 39 轮「在线字体馆 42 项」。用户裁决采用「航志宋韵」组：
+   来源：资源仓 md3e-try 第 39 轮「在线字体馆 42 项」；ZeoSeven 编号已逐项核对 gallery-source.html：
 
-     标题 / 碑铭   → 屏显臻宋   Clear Han Serif   (ZeoSeven 79)
-     正文 / 断简   → 霞鹜文楷   LXGW WenKai       (ZeoSeven 292)
-     数字 / 舰徽   → Google Sans Code             (Google Fonts，latin/latin-ext 已本地化)
+     拉丁可变轴   → Google Sans Flex  (google/fonts ofl/googlesansflex，OFL-1.1，latin 子集本地化)
+     诗碑标题     → 屏显臻宋   Clear Han Serif        (ZeoSeven 79)
+     正文叙事     → 霞鹜文楷   LXGW WenKai            (ZeoSeven 292)
+     舰徽序号     → 昭源环方   Chiron GoRound TC VF   (ZeoSeven 545)
+     碑铭勒石     → 临海体     「临海隶书」           (ZeoSeven 229)
+     断简手记     → 京华老宋体 KingHwaOldSong         (ZeoSeven 309)
+     数字 / 坐标  → Google Sans Code                  (Google Fonts，latin/latin-ext 已本地化)
 
-   【诚实缺口说明】仓库 public/fonts/ 仅随包入库了 google-sans-code-latin/latin-ext.woff2
-   静态分片（不含大体积中文可变 TTF）；离线或无变量轴支持时，--fv-wght / --fv-wdth / --fv-rond
-   将静默降级为系统宋楷体与常规 font-weight 指标，绝不阻塞挂载。
+   五类中文角色与 index.css 的 --font-* / .font-* 一一对应；font-variation-settings 的
+   wght/wdth/ROND 由本地 Google Sans Flex 真实承载，中文静体无该轴时浏览器忽略、不报错。
+   中文 CDN 依赖网络，失败时走 CSS 兜底栈；本地可变字体离线可用，绝不阻塞挂载。
 
    【白屏纪律】三条硬约束（严禁改动）：
      ① 全部字体 CSS 由 JS 动态注入，动态 link 不阻塞 module 挂载；
@@ -23,6 +27,9 @@
   const CDNS = [
     { name: '屏显臻宋', href: 'https://fontsapi.zeoseven.com/79/main/result.css' },
     { name: '霞鹜文楷', href: 'https://fontsapi.zeoseven.com/292/main/result.css' },
+    { name: '昭源环方', href: 'https://fontsapi.zeoseven.com/545/main/result.css' },
+    { name: '临海隶书', href: 'https://fontsapi.zeoseven.com/229/main/result.css' },
+    { name: '京华老宋体', href: 'https://fontsapi.zeoseven.com/309/main/result.css' },
   ];
 
   let enabled = true;
@@ -57,6 +64,7 @@
     inject(href, false, ok => {
       status.local = ok ? 'ready' : 'fallback';
       (ok ? status.loaded : status.failed).push('Google Sans Code');
+      if (ok) status.loaded.push('Google Sans Flex');
       document.documentElement.dataset.fontLocal = status.local;
     });
   }

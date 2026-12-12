@@ -250,7 +250,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section, embedde
 
       {/* SECTION 0: QUICK START GUIDE & BUILD SIMULATOR */}
       {section === 'quickstart' && (
-        <AospStretchList className="max-h-[470px] pr-0.5">
+        <AospStretchList className="pr-0.5">
           <div className="flex flex-col gap-3.5">
             {/* Three-step orbital flight overview */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">

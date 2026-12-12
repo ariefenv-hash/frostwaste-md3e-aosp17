@@ -132,6 +132,32 @@ for (const docPath of ['docs/设定汇总.md', 'docs/项目简介.md', 'docs/BGM
   assert.equal(exists(docPath), true, `Missing required Round 12 doc: ${docPath}`);
 }
 
+console.log('2c) Checking Round 14 font landing, responsive layout, and naming fix...');
+assert.equal(exists('public/fonts/GoogleSansFlex-latin.woff2'), true, 'Missing local variable font subset');
+assert.equal(exists('docs/LAYOUT-RESPONSIVE.md'), true, 'Missing responsive layout provenance doc');
+const localFontCss = read('public/fonts/google-sans-code.css');
+assert.match(localFontCss, /font-family: 'Google Sans Flex'/, 'Local CSS must define Google Sans Flex face');
+const fontsJs = read('src/theme/fonts.js');
+for (const zs of ['545', '229', '309']) {
+  assert.ok(fontsJs.includes(`fontsapi.zeoseven.com/${zs}/main/result.css`), `ZeoSeven ${zs} CDN missing in fonts.js`);
+}
+const idxCss = read('src/index.css');
+for (const fam of ['Chiron GoRound TC VF', '临海体', 'KingHwaOldSong', 'Clear Han Serif', 'LXGW WenKai']) {
+  assert.ok(idxCss.includes(fam), `Font role family missing in index.css: ${fam}`);
+}
+for (const bp of ['min-width: 840px', 'min-width: 1200px', 'min-width: 1600px']) {
+  assert.ok(idxCss.includes(bp), `M3 breakpoint missing in index.css: ${bp}`);
+}
+const navSrc = read('src/components/NavShell.tsx');
+assert.ok(navSrc.includes('min-[840px]:w-[200px]'), 'Expanded navigation rail (200px) missing');
+assert.equal(/A17PatchEmblem size={76}/.test(navSrc), false, 'Content-area hero emblem must be removed');
+assert.equal(/max-h-\[470px\]/.test(read('src/components/HubModals.tsx')), false, 'Elastic pane must not be height-locked');
+const readme14 = read('README.md');
+assert.ok(readme14.includes('「航志」即本仓'), 'README must carry the Round 14 naming correction');
+assert.match(read('PORTING-NOTES.md'), /第 14 轮/, 'PORTING-NOTES.md must include 第 14 轮');
+assert.match(read('docs/设定汇总.md'), /第 14 轮现行状态指针/, '设定汇总 missing Round 14 pointer');
+assert.match(read('docs/项目简介.md'), /第 14 轮现行状态指针/, '项目简介 missing Round 14 pointer');
+
 console.log('2b) Checking Round 12 icons, manifest, index.html, and typography role calls...');
 for (const iconFile of [
   'public/icons/icon.svg',

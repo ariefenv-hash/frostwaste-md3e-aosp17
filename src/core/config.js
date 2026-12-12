@@ -1021,11 +1021,11 @@
   };
 
   const FONT_ROLES = {
-    body:     { id:'body',     cls:'font-body-role', label:'正文叙事 · 霞鹜文楷 / 系统栈', preset:'codex' },
-    display:  { id:'display',  cls:'font-display',   label:'诗碑标题 · 屏显臻宋 / 系统宋', preset:'verse' },
-    insignia: { id:'insignia', cls:'font-insignia',  label:'舰徽序号 · Google Sans Code',  preset:'combat' },
-    stele:    { id:'stele',    cls:'font-stele',     label:'碑铭勒石 · 凝重刻字轴',      preset:'settle' },
-    archive:  { id:'archive',  cls:'font-archive',   label:'断简手记 · 楷韵笺注',        preset:'hub' },
+    body:     { id:'body',     cls:'font-body-role', label:'正文叙事 · 霞鹜文楷 / 可变拉丁轴', preset:'codex' },
+    display:  { id:'display',  cls:'font-display',   label:'诗碑标题 · 屏显臻宋 / 系统宋',   preset:'verse' },
+    insignia: { id:'insignia', cls:'font-insignia',  label:'舰徽序号 · 昭源环方 / 可变拉丁轴', preset:'combat' },
+    stele:    { id:'stele',    cls:'font-stele',     label:'碑铭勒石 · 临海隶书 / 凝重刻字轴', preset:'settle' },
+    archive:  { id:'archive',  cls:'font-archive',   label:'断简手记 · 京华老宋体 / 楷韵笺注', preset:'hub' },
   };
 
   const NAV_MODEL = [

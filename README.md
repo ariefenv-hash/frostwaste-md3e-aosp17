@@ -4,10 +4,10 @@
 > 官方 Web 版（`@material/web`、官网曲线表）已为浏览器做过取舍，**只作旁证**；
 > 类原生系统实现可作同源验证，冲突以 AOSP 17 为准。
 
-> **仓库别称（指代约定，避免与相邻仓混淆）**
-> - **「航志」** = `frostwaste-md3e`（另一个独立仓库，MD3 Expressive 全量 Vite 版 · https://ariefenv-hash.github.io/frostwaste-md3e/），**不是本仓**。
-> - **本仓** `ariefenv-hash/frostwaste-md3e-aosp17` 简称 **「星墟 A17」**（亦可称「AOSP17 版」），线上 https://ariefenv-hash.github.io/frostwaste-md3e-aosp17/ 。
-> - 「星墟 · 轨道航志 / ORBITAL DRIFT」是**游戏作品名**（D 层设定），「航志包 / 航志宋韵」等是仓内功能与字体名；它们都不是仓库别称，提到仓库时请用上面的简称。
+> **仓库别称（第 14 轮更正）**
+> - **「航志」即本仓** `ariefenv-hash/frostwaste-md3e-aosp17` 的常用简称，线上 https://ariefenv-hash.github.io/frostwaste-md3e-aosp17/ ；亦可称「星墟 A17」/「AOSP17 版」。
+> - 第 13 轮曾把「航志」判给 `frostwaste-md3e`，**该判断有误**：该旧仓已于 2026-12-06 删除（API 返回 404），不再作为相邻仓存在；本对话与历次扩充一直以「航志」称呼本仓。
+> - 「星墟 · 轨道航志 / ORBITAL DRIFT」是**游戏作品名**（D 层设定），「航志包 / 航志宋韵」是仓内功能与字体编排名，均非仓库别称。
 
 来源：用户上传 `frostwaste-md3e-aosp17.zip`（历史初版 67 条目；上一审计包 77 条目；本第 12 轮包 92 条目）。本仓为**排除模板 + 按原码补齐**后的版本，
 与既有 `frostwaste-md3e` 仓相互独立，未覆盖、未合并。
@@ -176,6 +176,7 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 - **第 10 轮（审计整改、模板再清与验收脚本固化）**：回灌 `.github/workflows/deploy-pages.yml`，再次清理 `.env.example` / `metadata.json` / `bun.lock` 与 `package.json` / `vite.config.ts` / `.gitignore` 模板残留（所有保留依赖版本不动），修正 `PORTING-NOTES.md` 第 5 轮错漏条目并对齐全量闸口径，新增零外部依赖静态校验脚本 `scripts/verify-integrity.mjs`（`npm run check`）。**未推送任何线上仓库**。
 - **第 11 轮（Phase 0→3 诗律体式、第二星卷母题与五行相态纵深 · 全属 D 层二创设定）**：`verify-integrity.mjs` 调整为下界门禁（严守 **5 系元素 / 10 组反应 / 6 章 Vol I**）；新增 **15 类 `CFG.VERSE_FORMS`** 与 12 首旗舰诗律（共 **32 首 `isVerse` 律令 / 40 项 `EFFECTS`**）并赋能 `readMode` 计算钩子；实体化 `VOL. II` **6 项动态扇区母题**、`6 套 QUICK_PRESETS`、断简索引档案与动态第二船号 `dynamicTitle`；落地 **凝/流/炽热力学相态、`+`/`-` 同素【湮灭】、5 种残留微域与 1.1s 惰性安全阀** 及 3 枚纵深成语算子（成语总计 **20 枚** / `CFG.MODS` 25 项）。**未推送任何线上仓库**。
 - **第 12 轮（统一架构升级：图标与字体矩阵 · 7 项自适应导航 · 双流程图闭环 · 幕间/碑铭/BGM 通道）**：
+- **第 14 轮（字体真落地 + 普通 Android 应用格局重排版 + 指代纠错）**：本地化 Google Sans Flex 可变字体（latin 子集 / wght·wdth·ROND 五轴，OFL-1.1），接入昭源环方(545) / 临海隶书(229) / 京华老宋体(309) 三款中文并逐款落 `--font-*` 角色；导航按 M3 断点分化为底栏 / 82px rail / 200px expanded rail，内容按 840/1200/1600 四档调整边距、间距、固定窗格与最大宽度；去掉内容区大图标 + 大标题 hero 与 470px 高度锁；更正第 13 轮把「航志」误判给已删旧仓的指代约定。详见 `docs/LAYOUT-RESPONSIVE.md`。
   - **P0 图标与字体矩阵**：落地 `public/icons/` 全套 7 枚独立图形文件（`icon.svg`、`favicon.svg`、`icon-512.png`、`icon-192.png`、`maskable-512.png`、`apple-touch-icon.png`、`favicon.ico`）与 `public/manifest.webmanifest`，`index.html` 移除 inline SVG data URI；新增 `FONT_ROLES` × 5 / `FONT_AXIS_PRESETS` × 6 与 `@property --fv-wght/--fv-wdth/--fv-rond`（诚实声明：仅 `Google Sans Code` 本地常驻，中文宋楷字体仍在线按需加载/离线回退系统栈）。
   - **P1 统一 7 项导航（`NavShell.tsx`）**：整合 `<600dp` 底部栏 / `>=600dp` 侧轨 / `>=840dp` 双栏分屏（`minmax(280px, 38%) 1fr`），覆盖 `锚礁 hub` / `星路 campaign` / `织律 assemble` / `行商 shop` / `断简 codex`（含秘钥解密第 5 子页）/ `烙印 meta`（含悬赏长契）/ `星象 theme`（单一业务 DOM 树，兼容旧别名）。
   - **P2 双流程图闭环**：纯 React + `<svg>` 实现 `CombatFlowCanvas.tsx`（与 `game.frames` 双向同步 + `[经典槽位 | 因果织机图]` 切换）与 `CampaignFlowMap.tsx`（Vol I 25 航段 + `clearedStages >= 6` 门禁 + Vol II 母题），由 `scripts/verify-flow-graph.mjs` 执行拓扑闭合校验。

@@ -1,6 +1,6 @@
 # 按 AOSP 17 原码补齐记录
 
-> **指代约定**：本文所称「本仓」= `frostwaste-md3e-aosp17`（别称「星墟 A17」）；「航志」是 `frostwaste-md3e`（另一独立仓）的别称，与本文无关。
+> **指代约定（第 14 轮更正）**：本文所称「本仓」= `frostwaste-md3e-aosp17`，常用简称「航志」，亦可称「星墟 A17」/「AOSP17 版」。第 13 轮把「航志」判给 `frostwaste-md3e` 有误——该旧仓已删除（404），历次扩充所称「航志」均指本仓。
 
 基准：`android-17.0.0_r1`（tag `94b4c163`）。真源仓：`ariefenv-hash/md3e-aosp-sources`
 （`A17_SOURCES.tsv` / `aosp17/`，103 文件逐文件 sha256）。
@@ -467,3 +467,20 @@ A17 patch + 34px PlatLogo）。现改为：
 5. **P4 · 文档同步、全量闸与压缩包重构**：
    - 新建 `docs/设定汇总.md`、`docs/项目简介.md`、`docs/BGM-SOURCES.md`，扩充 `scripts/verify-integrity.mjs` 涵盖图标/清单/字体矩阵/导航/幕间/碑铭/BGM 与拓扑校验。**未推送**至任何线上仓库，已清模板文件并于本地重打 `frostwaste-md3e-aosp17.zip`。
 
+---
+
+## 第 14 轮 · 字体落地、响应式重排版与指代纠错（2026-12-13）
+
+**背景**：第 12 轮把字体矩阵做成了「通道就位、视觉未生效」——`FONT_AXIS_PRESETS` 六组与 `@property --fv-*` 都在，但 `public/fonts/` 只有 Google Sans Code 静态分片，用户点名的三款中文也完全未接。第 13 轮 `d0d5f4e` 又把「航志」判给已删除（API 404）的旧仓 `frostwaste-md3e`，与历次扩充的称呼冲突。
+
+**① 指代纠错**：4 处文档改回「航志即本仓 `frostwaste-md3e-aosp17` 常用简称」，保留「星墟 A17 / AOSP17 版」为可选别称；历史正文不静默改写，只更正当前状态行。
+
+**② 字体真落地**：
+- `public/fonts/GoogleSansFlex-latin.woff2`（860,312 B）：由 `google/fonts` 的 `ofl/googlesansflex/GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf` 用 fontTools 取 latin 子集、wawoff2 压缩；保留 fvar 五轴 `opsz 1..144 / wdth 25..151 / wght 1..1000 / ROND 0..100 / slnt -10..0`，257 glyphs，OFL-1.1。
+- `google-sans-code.css` 追加 `@font-face`（`font-weight: 1 1000`、`font-stretch: 25% 151%`），仍由 `fonts.js` 动态注入，不新增阻塞式 `<link>`。
+- `index.css` 五个 `--font-*` 角色栈：拉丁层统一走 GSF 承载 `--fv-wght/--fv-wdth/--fv-rond`；中文按 屏显臻宋(79) / 霞鹜文楷(292) / 昭源环方(545) / 临海隶书(229) / 京华老宋体(309) 分工，编号逐项核对 `md3e-try` 的 `gallery-source.html`。
+- `fonts.js` CDNS 扩到 5 条，`FW.Fonts.status()` 仍可分 loaded/failed；`config.js` 的 `FONT_ROLES` label 与实物对齐。
+
+**③ 按普通 Android 应用格局重排版**（取证见 `docs/LAYOUT-RESPONSIVE.md`）：顶栏标题 → 内容窗格 → 底栏/侧轨；导航按 M3 Compact/Medium/Expanded 分化为底栏 / 82px rail / **200px expanded rail**（带文字标签，对应 2025 M3 Expressive 用 expanded rail 取代 drawer 的更新）；内容按 840/1200/1600 四档调边距（16→24px）、间距（16→20→24px）、固定窗格（280→320px）与最大宽度（1260→1680px）；去掉内容区大 emblem + 大标题 hero 与 `max-h-[470px]` 高度锁，让弹性窗格自然铺开。
+
+**④ 验证**：`npm run check` / `tsc --noEmit` / `vite build` 全绿；真 Chrome 153 + Playwright 七视口（320/375/414/768/1024/1280/1600）零溢出、零 pageerror、字体真实加载、导航三形态与断点列数逐项断言。字体 CDN 在本沙盒 403 属出网策略，用户侧可访问，失败静默回退。

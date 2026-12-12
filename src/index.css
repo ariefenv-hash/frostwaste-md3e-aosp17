@@ -15,12 +15,14 @@
   --md-sys-elevation-2: 0 1px 3px rgba(0, 0, 0, 0.12);
   --md-sys-elevation-3: 0 2px 6px rgba(0, 0, 0, 0.14);
 
-  --font-display: "PingFang SC", "Noto Serif SC", "Songti SC", Georgia, serif;
-  --font-body: "LXGW WenKai", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  /* 第 14 轮：拉丁层统一由本地可变 Google Sans Flex 承载 --fv-* 轴位；
+     中文按角色落到五款艺术字，缺字/离线自动沿栈回退，不破坏白屏纪律。 */
+  --font-display: "Google Sans Flex", "Clear Han Serif", "PingFang SC", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --font-body: "Google Sans Flex", "LXGW WenKai", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-mono: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-insignia: "Google Sans Code", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
-  --font-stele: "PingFang SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
-  --font-archive: "LXGW WenKai", "STKaiti", "KaiTi", "PingFang SC", serif;
+  --font-insignia: "Google Sans Flex", "Chiron GoRound TC VF", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-stele: "Google Sans Flex", "临海体", "PingFang SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-archive: "Google Sans Flex", "KingHwaOldSong", "LXGW WenKai", "STKaiti", "KaiTi", "PingFang SC", serif;
 
   --fv-wght: 450;
   --fv-wdth: 100;
@@ -209,7 +211,10 @@ body.reduced .fv-settle {
   animation: none !important;
 }
 
-/* >= 840dp (WindowWidthSizeClass.Expanded) split-scene grid */
+/* 第 14 轮 · Material 3 断点体系（见 docs/LAYOUT-RESPONSIVE.md）
+   compact <600 / medium 600-839 / expanded 840-1199 / large 1200-1599 / extra-large >=1600
+   规范布局：fixed-and-flexible（固定窗格 + 弹性窗格），至少一窗格弹性。
+   Web 侧以 CSS px 近似 dp，并按视口断点而非设备类型判定。 */
 .split-scene-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -220,7 +225,28 @@ body.reduced .fv-settle {
 @media (min-width: 840px) {
   .split-scene-grid {
     grid-template-columns: minmax(280px, 38%) minmax(0, 1fr);
+    gap: 20px;
   }
+}
+
+/* Large：固定窗格加宽、间距 24dp 等价，弹性窗格随内容增列 */
+@media (min-width: 1200px) {
+  .split-scene-grid {
+    grid-template-columns: minmax(320px, 30%) minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+/* Extra-large：内容不无限拉伸，按 M3 建议居中收束 */
+@media (min-width: 1600px) {
+  .pane-detail {
+    max-width: 1180px;
+  }
+}
+
+/* 弹性窗格内嵌内容自然铺开，不再被固定高度裁成小滚动区 */
+.pane-detail {
+  min-width: 0;
 }
 
 @keyframes fvSettleBreath {

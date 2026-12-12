@@ -146,7 +146,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
       {/* Unified Navigation Bar (<600dp bottom fixed bar, >=600dp left vertical rail) */}
       <nav
         aria-label="星墟主导航"
-        className="order-3 min-[600px]:order-1 shrink-0 flex flex-row min-[600px]:flex-col items-center justify-around min-[600px]:justify-start gap-1 min-[600px]:gap-1.5 px-1.5 py-1.5 min-[600px]:py-3 min-[600px]:w-[82px] pb-safe-nav z-20"
+        className="order-3 min-[600px]:order-1 shrink-0 flex flex-row min-[600px]:flex-col items-center justify-around min-[600px]:justify-start min-[840px]:items-stretch gap-1 min-[600px]:gap-1.5 px-1.5 py-1.5 min-[600px]:py-3 min-[600px]:w-[82px] min-[840px]:w-[200px] min-[840px]:px-2 pb-safe-nav z-20"
         style={{
           backgroundColor: 'var(--md-sys-color-surface-container-low)',
           borderTop: '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 45%, transparent)',
@@ -160,6 +160,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
           title={CFG.NAME}
         >
           <A17PatchEmblem size={38} animate={false} />
+          <span className="hidden min-[840px]:inline font-display text-[12px] font-bold mt-1">星墟 A17</span>
         </button>
 
         {navItems.map((item) => {
@@ -169,7 +170,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
               key={item.id}
               type="button"
               onClick={() => UI.navigate(item.id)}
-              className="aosp-ripple flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-[600px]:w-[68px] py-1.5 px-1 cursor-pointer transition-all"
+              className="aosp-ripple flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-[600px]:w-[68px] min-[840px]:w-full min-[840px]:flex-row min-[840px]:justify-start min-[840px]:gap-3 min-[840px]:px-3 min-[840px]:py-2.5 cursor-pointer transition-all"
               style={{
                 borderRadius: 'calc(14px * var(--m3e-shape-scale, 1))',
                 backgroundColor: isActive
@@ -183,7 +184,8 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
               title={item.fullLabel}
             >
               <span className="flex items-center justify-center">{NAV_ICON_MAP[item.id] || <Compass size={18} />}</span>
-              <span className="text-[11px] font-semibold leading-none mt-0.5">{item.short || item.label}</span>
+              <span className="text-[11px] font-semibold leading-none mt-0.5 min-[840px]:hidden">{item.short || item.label}</span>
+              <span className="hidden min-[840px]:inline text-[13px] font-semibold leading-none">{item.label}</span>
             </button>
           );
         })}
@@ -193,7 +195,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
       <div className="order-1 min-[600px]:order-2 flex-1 min-w-0 min-h-0 flex flex-col">
         {/* Top Bar */}
         <header
-          className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
+          className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 min-[840px]:px-6 py-2.5"
           style={{
             backgroundColor: 'var(--md-sys-color-surface-container-low)',
             borderBottom: '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 45%, transparent)',
@@ -269,22 +271,18 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
         </header>
 
         {/* Scrollable Single Business DOM Tree */}
-        <main className="flex-1 min-h-0 overflow-y-auto aosp-scroll p-3 sm:p-5">
-          <div className="max-w-[1260px] mx-auto flex flex-col gap-4">
+        <main className="flex-1 min-h-0 overflow-y-auto aosp-scroll p-3 min-[840px]:p-6">
+          <div className="max-w-[1260px] min-[1200px]:max-w-[1680px] mx-auto flex flex-col gap-3 min-[840px]:gap-6">
             {/* 1. HUB (锚礁) */}
             {activeNav === 'hub' && (
               <div className="split-scene-grid">
                 {/* Left Column: Emblem, Poem, Naming Ritual, Primary Launch */}
                 <div className="flex flex-col gap-3">
-                  <AospCard variant="tonal" className="p-4 flex flex-col items-center text-center gap-2">
-                    <A17PatchEmblem size={76} className="mb-1" />
+                  <AospCard variant="tonal" className="p-4 flex flex-col gap-2">
                     <div className="font-insignia text-[11px] tracking-[0.16em]" style={{ color: 'var(--md-sys-color-primary)' }}>
                       {bootLog.banner}
                     </div>
-                    <h1 className="font-display text-[26px] sm:text-[30px] font-bold tracking-tight">
-                      {CFG.NAME}
-                    </h1>
-                    <div className="text-[11px] flex flex-wrap items-center justify-center gap-2" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                    <div className="text-[11px] flex flex-wrap items-center gap-2" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
                       <span>{bootLog.subtitle}</span>
                       <button
                         type="button"
@@ -484,7 +482,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
                 </div>
 
                 {/* Right Column: Quickstart Manual & Live Build Simulator */}
-                <div className="min-w-0">
+                <div className="min-w-0 pane-detail">
                   <HubModals snapshot={snapshot} section="quickstart" embedded />
                 </div>
               </div>
@@ -548,7 +546,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
                       <div className="text-[14px] font-semibold">五类字体角色与六组动态轴预设</div>
                     </div>
                     <div className="text-[11px] font-archive leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                      本地已内置 Google Sans Code；中文屏显臻宋与霞鹜文楷需开启“在线宋楷字体包”按需加载，离线回退至系统宋楷无衬线栈。
+                      本地已内置 Google Sans Flex 可变字体（含 wght/wdth/ROND 轴）与 Google Sans Code；五类中文角色（屏显臻宋 / 霞鹜文楷 / 昭源环方 / 临海隶书 / 京华老宋体）按需加载在线字体包，离线逐款回退系统宋楷栈。
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
