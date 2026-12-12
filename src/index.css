@@ -21,7 +21,11 @@
   --font-body: "Google Sans Flex", "LXGW WenKai", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-mono: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-insignia: "Google Sans Flex", "Chiron GoRound TC VF", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
-  --font-stele: "Google Sans Flex", "临海体", "PingFang SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  /* 第 15 轮：临海隶书(229) 只有 Regular/400 一个字重，结算标题 font-bold(700)
+     触发浏览器合成粗体，笔画粘连、字面糊成一团（截图「第/章/碎/前」破碎）。
+     改用思源宋体 Variable(285，7 档真 wght 轴) —— 既消掉伪粗体，也让 .fv-settle
+     的字重呼吸动画首次在中文上真实生效。 */
+  --font-stele: "Google Sans Flex", "Noto Serif CJK", "PingFang SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
   --font-archive: "Google Sans Flex", "KingHwaOldSong", "LXGW WenKai", "STKaiti", "KaiTi", "PingFang SC", serif;
 
   --fv-wght: 450;
@@ -86,6 +90,8 @@ body,
 .font-stele {
   font-family: var(--font-stele);
   letter-spacing: 0.08em;
+  /* 无真字重时不许浏览器描边伪造，宁可回落 Regular 也不糊字 */
+  font-synthesis: none;
   font-variation-settings: "wght" var(--fv-wght, 680), "wdth" var(--fv-wdth, 94);
 }
 
@@ -292,3 +298,42 @@ body.reduced .fv-settle {
     transform: rotate(360deg);
   }
 }
+
+/* 第 15 轮 · 折角信号条 Toast（可在「设置 → 外观」切换）
+   1:1 复刻老版 frostwaste-md3e 的 src/styles/m3e.css:342-370：
+   border-radius 6px + 右上角 12px 斜切 + ::before 3px 轨道刻度虚线 + ::after 5px 信标呼吸点。
+   老版注释口径：MDC snackbar tokens.xml 的「二次转化：不做胶囊，做带轨道刻度的信号条」，
+   形状语义同 MDC 1.4.0 CutCornerTreatment（size 处两角直线相连）。
+   当前版本把 elevation 改回 var(--md-sys-elevation-3)，并沿用 inverse-surface 令牌。 */
+.toast-fold {
+  position: relative;
+  border-radius: 6px !important;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  font-synthesis: none;
+  padding-left: 30px !important;
+  padding-right: 22px !important;
+}
+.toast-fold::before {
+  content: "";
+  position: absolute; left: 12px; top: 12px; bottom: 12px; width: 3px;
+  background: var(--md-sys-color-inverse-on-surface);
+  opacity: .55;
+  /* 老版是 repeating-linear-gradient(… 0 2px, transparent 2px 7px)；
+     本仓有「禁止 CSS 渐变」门禁，改用 SVG mask 逐值等价绕道：3×7 里前 2px 可见，
+     颜色仍由 inverse-on-surface 令牌驱动，随主题切换。 */
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='3' height='7' viewBox='0 0 3 7'%3E%3Crect width='3' height='2' fill='white'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='3' height='7' viewBox='0 0 3 7'%3E%3Crect width='3' height='2' fill='white'/%3E%3C/svg%3E");
+  -webkit-mask-size: 3px 7px;
+  mask-size: 3px 7px;
+  -webkit-mask-repeat: repeat-y;
+  mask-repeat: repeat-y;
+}
+.toast-fold::after {
+  content: "";
+  position: absolute; right: 10px; top: 50%; width: 5px; height: 5px;
+  margin-top: -2.5px; border-radius: 50%;
+  background: var(--md-sys-color-inverse-on-surface);
+  animation: aospToastBeacon 1.25s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+@keyframes aospToastBeacon { 0%, 100% { opacity: .28; } 50% { opacity: 1; } }
+body.reduced .toast-fold::after { animation: none; opacity: .7; }

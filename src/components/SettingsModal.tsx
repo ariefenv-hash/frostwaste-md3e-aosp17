@@ -504,6 +504,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               />
             </div>
 
+            <div className="flex items-center justify-between py-1">
+              <div>
+                <div className="text-[13px] font-medium">折角信号条 Toast（老版样式）</div>
+                <div className="text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                  右上角 12px 斜切 + 轨道刻度 + 信标点；关闭为 M3 圆角 Snackbar
+                </div>
+              </div>
+              <AospSwitch
+                checked={theme.foldToast}
+                onChange={(v) => {
+                  Theme.set({ foldToast: v });
+                  UI?.toast?.(v ? '折角信号条已启用 · 轨道刻度亮起' : '已切回 M3 圆角 Snackbar', 'ok');
+                }}
+              />
+            </div>
+
             {FW.CFG?.FONT_AXIS_PRESETS && (
               <div className="pt-1">
                 <div className="text-[12px] mb-1.5" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>

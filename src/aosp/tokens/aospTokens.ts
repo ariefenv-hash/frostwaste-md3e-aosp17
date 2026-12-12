@@ -216,6 +216,7 @@ export interface ThemeSnapshot {
   audioVolume: number;
   muted: boolean;
   onlineFonts: boolean;
+  foldToast: boolean;
   reducedOverride: boolean;
   tokens: Record<string, any> | null;
   contrastText: string;
@@ -248,6 +249,7 @@ function readThemeSnapshot(): ThemeSnapshot {
     audioVolume: Number(s.audioVolume ?? 0.8),
     muted: !!s.muted,
     onlineFonts: s.onlineFonts !== false,
+    foldToast: !!s.foldToast,
     reducedOverride: !!s.reducedOverride,
     tokens: (T && T.tokens) || null,
     contrastText: (() => {

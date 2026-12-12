@@ -1024,7 +1024,7 @@
     body:     { id:'body',     cls:'font-body-role', label:'正文叙事 · 霞鹜文楷 / 可变拉丁轴', preset:'codex' },
     display:  { id:'display',  cls:'font-display',   label:'诗碑标题 · 屏显臻宋 / 系统宋',   preset:'verse' },
     insignia: { id:'insignia', cls:'font-insignia',  label:'舰徽序号 · 昭源环方 / 可变拉丁轴', preset:'combat' },
-    stele:    { id:'stele',    cls:'font-stele',     label:'碑铭勒石 · 临海隶书 / 凝重刻字轴', preset:'settle' },
+    stele:    { id:'stele',    cls:'font-stele',     label:'碑铭勒石 · 思源宋体可变轴 / 凝重刻字', preset:'settle' },
     archive:  { id:'archive',  cls:'font-archive',   label:'断简手记 · 京华老宋体 / 楷韵笺注', preset:'hub' },
   };
 

@@ -546,7 +546,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
                       <div className="text-[14px] font-semibold">五类字体角色与六组动态轴预设</div>
                     </div>
                     <div className="text-[11px] font-archive leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                      本地已内置 Google Sans Flex 可变字体（含 wght/wdth/ROND 轴）与 Google Sans Code；五类中文角色（屏显臻宋 / 霞鹜文楷 / 昭源环方 / 临海隶书 / 京华老宋体）按需加载在线字体包，离线逐款回退系统宋楷栈。
+                      本地已内置 Google Sans Flex 可变字体（含 wght/wdth/ROND 轴）与 Google Sans Code；五类中文角色（屏显臻宋 / 霞鹜文楷 / 昭源环方 / 思源宋体 VF / 京华老宋体）按需加载在线字体包，离线逐款回退系统宋楷栈。
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">

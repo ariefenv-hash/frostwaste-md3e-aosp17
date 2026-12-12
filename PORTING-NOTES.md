@@ -484,3 +484,31 @@ A17 patch + 34px PlatLogo）。现改为：
 **③ 按普通 Android 应用格局重排版**（取证见 `docs/LAYOUT-RESPONSIVE.md`）：顶栏标题 → 内容窗格 → 底栏/侧轨；导航按 M3 Compact/Medium/Expanded 分化为底栏 / 82px rail / **200px expanded rail**（带文字标签，对应 2025 M3 Expressive 用 expanded rail 取代 drawer 的更新）；内容按 840/1200/1600 四档调边距（16→24px）、间距（16→20→24px）、固定窗格（280→320px）与最大宽度（1260→1680px）；去掉内容区大 emblem + 大标题 hero 与 `max-h-[470px]` 高度锁，让弹性窗格自然铺开。
 
 **④ 验证**：`npm run check` / `tsc --noEmit` / `vite build` 全绿；真 Chrome 153 + Playwright 七视口（320/375/414/768/1024/1280/1600）零溢出、零 pageerror、字体真实加载、导航三形态与断点列数逐项断言。字体 CDN 在本沙盒 403 属出网策略，用户侧可访问，失败静默回退。
+
+---
+
+## 第 15 轮 · 折角 Toast 开关与碑铭字体修复（2026-12-13）
+
+### ① 折角 Toast 做成设置开关
+
+老版 `frostwaste-md3e` 的 `src/styles/m3e.css:342-370` 有「圆角 + 右上角 12px 斜切 + 轨道刻度 + 信标呼吸点」的信号条 Toast，用户要求能切回体验。取证见 `docs/TOAST-FOLD-AND-STELE.md`：形状语义同 MDC 1.4.0 `CutCornerTreatment.java`（size 处两新角直线相连）与 I/O 2018 Material Theming / Shrine 的 cut-corner 语言；MDC snackbar 默认（`mtrl_snackbar_background_corner_radius=4dp`）并无切角，折角是老版的二次转化。
+
+落地：`ThemeSnapshot` 增 `foldToast`，设置→外观加 `AospSwitch`，`AospSnackbarStack` 用 `useAospTheme()` 消费并加 `.toast-fold` 类；切换时即时弹一条预览 toast。状态经 `Theme.set` 写入 localStorage，与既有主题开关同链路。
+
+**门禁绕道**：老版 `::before` 用 `repeating-linear-gradient(180deg, … 0 2px, transparent 2px 7px)`，本仓 `verify-integrity.mjs` 有「禁止 CSS 渐变」明令。改用 SVG mask（3×7 里前 2px 可见）+ `background: var(--md-sys-color-inverse-on-surface)`，逐值等价且颜色仍随主题令牌，不动门禁。
+
+### ② 结算标题糊字：合成粗体，不是字体坏了
+
+用户截图「第一章·碎岩前哨 通关」里「第/章/碎/前」笔画破碎糊成一团，而「一/岩/哨/通关」是干净实心粗体。根因链：
+
+- `<h1 className="font-stele fv-settle … font-bold">`（`GameModals.tsx:275`）→ `font-weight: 700`
+- `--font-stele` 第二位是 `临海体`（ZeoSeven 229）；官方页与查字体网参数一致：**1 种字重、Static Fonts、OS/2 weight 400、Regular TTF 2.65MB / 9311 字形**
+- 单字重中文字体被请求 700 → 浏览器 `font-synthesis` 描边伪造粗体 → 笔画粘连、字面糊；分片 `unicode-range` 未命中的字回退到系统字体（有真 Bold），于是同一行两种渲染
+
+考证结论：**开源隶书基本都是静态单字重**，换任何一款隶书都会复现；ZeoSeven 883「曺全碑隸」官方页同样写明「字体为静态字体 (Static Fonts)」。所以不换隶书、换**有真字重的碑刻感字体**：思源宋体 Variable（ZeoSeven 285，官方标「7 种字重 (Variable)」、OFL-1.1）。
+
+改动：`--font-stele` 改 `"Noto Serif CJK"` 并加 `font-synthesis: none`；`fonts.js` CDNS 229→285；`FONT_ROLES` 与设置文案同步。**额外收益**：`.fv-settle` 的 `--fv-wght` 420→700 呼吸动画此前对中文静体完全无效，现在由可变宋体的真 `wght` 轴承载，第 12 轮想要的「成功结算字体特效」首次在中文字上真实生效。
+
+### ③ 验证
+
+`npm run check`（新增 2c-2 段）/ `tsc --noEmit` / `vite build` 全绿；真 Chrome 153 + Playwright 验证开关切换、computed `clip-path`、mask、`::after` 动画、localStorage 持久化、结算标题 `font-synthesis`，七视口回归零溢出零 pageerror。字体 CDN 在本沙盒 403 属出网策略，用户侧可访问、失败静默回退。

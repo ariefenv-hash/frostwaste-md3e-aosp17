@@ -1,5 +1,5 @@
 import React from 'react';
-import { AOSP_SHAPE_TOKENS } from '../tokens/aospTokens';
+import { AOSP_SHAPE_TOKENS, useAospTheme } from '../tokens/aospTokens';
 
 export interface SnackbarItem {
   id: number;
@@ -7,6 +7,7 @@ export interface SnackbarItem {
 }
 
 export const AospSnackbarStack: React.FC<{ items: SnackbarItem[] }> = ({ items }) => {
+  const theme = useAospTheme();
   if (!items.length) return null;
   return (
     <div
@@ -16,7 +17,7 @@ export const AospSnackbarStack: React.FC<{ items: SnackbarItem[] }> = ({ items }
       {items.map((item) => (
         <div
           key={item.id}
-          className="px-4 py-2.5 text-[13px] font-medium shadow-lg text-center"
+          className={`px-4 py-2.5 text-[13px] font-medium shadow-lg text-center${theme.foldToast ? ' toast-fold' : ''}`}
           style={{
             borderRadius: `calc(${AOSP_SHAPE_TOKENS.CornerMedium}px * var(--m3e-shape-scale, 1))`,
             backgroundColor: 'var(--md-sys-color-inverse-surface)',

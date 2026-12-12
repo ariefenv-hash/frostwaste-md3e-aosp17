@@ -6,12 +6,13 @@
      诗碑标题     → 屏显臻宋   Clear Han Serif        (ZeoSeven 79)
      正文叙事     → 霞鹜文楷   LXGW WenKai            (ZeoSeven 292)
      舰徽序号     → 昭源环方   Chiron GoRound TC VF   (ZeoSeven 545)
-     碑铭勒石     → 临海体     「临海隶书」           (ZeoSeven 229)
+     碑铭勒石     → 思源宋体   Noto Serif CJK VF      (ZeoSeven 285，7 档真字重)
      断简手记     → 京华老宋体 KingHwaOldSong         (ZeoSeven 309)
      数字 / 坐标  → Google Sans Code                  (Google Fonts，latin/latin-ext 已本地化)
 
    五类中文角色与 index.css 的 --font-* / .font-* 一一对应；font-variation-settings 的
-   wght/wdth/ROND 由本地 Google Sans Flex 真实承载，中文静体无该轴时浏览器忽略、不报错。
+   wght/wdth/ROND 由本地 Google Sans Flex 与思源宋体 VF 真实承载，其余中文静体无该轴时
+   浏览器忽略、不报错。碑铭角色刻意选用可变宋体，避免单字重静体被 font-bold 合成粗体糊字。
    中文 CDN 依赖网络，失败时走 CSS 兜底栈；本地可变字体离线可用，绝不阻塞挂载。
 
    【白屏纪律】三条硬约束（严禁改动）：
@@ -28,7 +29,7 @@
     { name: '屏显臻宋', href: 'https://fontsapi.zeoseven.com/79/main/result.css' },
     { name: '霞鹜文楷', href: 'https://fontsapi.zeoseven.com/292/main/result.css' },
     { name: '昭源环方', href: 'https://fontsapi.zeoseven.com/545/main/result.css' },
-    { name: '临海隶书', href: 'https://fontsapi.zeoseven.com/229/main/result.css' },
+    { name: '思源宋体 VF', href: 'https://fontsapi.zeoseven.com/285/main/result.css' },
     { name: '京华老宋体', href: 'https://fontsapi.zeoseven.com/309/main/result.css' },
   ];
 

@@ -138,11 +138,11 @@ assert.equal(exists('docs/LAYOUT-RESPONSIVE.md'), true, 'Missing responsive layo
 const localFontCss = read('public/fonts/google-sans-code.css');
 assert.match(localFontCss, /font-family: 'Google Sans Flex'/, 'Local CSS must define Google Sans Flex face');
 const fontsJs = read('src/theme/fonts.js');
-for (const zs of ['545', '229', '309']) {
+for (const zs of ['545', '285', '309']) {
   assert.ok(fontsJs.includes(`fontsapi.zeoseven.com/${zs}/main/result.css`), `ZeoSeven ${zs} CDN missing in fonts.js`);
 }
 const idxCss = read('src/index.css');
-for (const fam of ['Chiron GoRound TC VF', '临海体', 'KingHwaOldSong', 'Clear Han Serif', 'LXGW WenKai']) {
+for (const fam of ['Chiron GoRound TC VF', 'Noto Serif CJK', 'KingHwaOldSong', 'Clear Han Serif', 'LXGW WenKai']) {
   assert.ok(idxCss.includes(fam), `Font role family missing in index.css: ${fam}`);
 }
 for (const bp of ['min-width: 840px', 'min-width: 1200px', 'min-width: 1600px']) {
@@ -157,6 +157,25 @@ assert.ok(readme14.includes('「航志」即本仓'), 'README must carry the Rou
 assert.match(read('PORTING-NOTES.md'), /第 14 轮/, 'PORTING-NOTES.md must include 第 14 轮');
 assert.match(read('docs/设定汇总.md'), /第 14 轮现行状态指针/, '设定汇总 missing Round 14 pointer');
 assert.match(read('docs/项目简介.md'), /第 14 轮现行状态指针/, '项目简介 missing Round 14 pointer');
+
+console.log('2c-2) Checking Round 15 fold-toast toggle and stele variable font...');
+const css15 = read('src/index.css');
+assert.match(css15, /\.toast-fold \{/, 'Fold-corner toast class missing');
+assert.match(css15, /polygon\(0 0, calc\(100% - 12px\) 0, 100% 12px/, 'Fold-corner 12px clip-path missing');
+assert.match(css15, /font-synthesis: none/, 'font-synthesis guard missing');
+assert.match(css15, /"Noto Serif CJK"/, 'Variable serif stele family missing');
+assert.equal(css15.includes('"临海体"'), false, 'Single-weight 临海体 must be removed from stele stack');
+assert.match(read('src/aosp/tokens/aospTokens.ts'), /foldToast: boolean/, 'ThemeSnapshot missing foldToast');
+assert.match(read('src/aosp/components/AospSnackbar.tsx'), /theme\.foldToast/, 'Snackbar must consume foldToast');
+assert.match(read('src/components/SettingsModal.tsx'), /折角信号条 Toast/, 'Settings toggle missing');
+const fonts15 = read('src/theme/fonts.js');
+assert.ok(fonts15.includes('fontsapi.zeoseven.com/285/main/result.css'), 'ZeoSeven 285 VF CDN missing');
+assert.equal(fonts15.includes('fontsapi.zeoseven.com/229/main/result.css'), false, 'ZeoSeven 229 static font must be dropped');
+assert.equal(exists('docs/TOAST-FOLD-AND-STELE.md'), true, 'Round 15 provenance doc missing');
+assert.match(read('README.md'), /第 15 轮/, 'README missing 第 15 轮');
+assert.match(read('PORTING-NOTES.md'), /## 第 15 轮/, 'PORTING-NOTES.md missing 第 15 轮');
+assert.match(read('docs/设定汇总.md'), /第 15 轮现行状态指针/, '设定汇总 missing 第 15 轮 pointer');
+assert.match(read('docs/项目简介.md'), /第 15 轮现行状态指针/, '项目简介 missing 第 15 轮 pointer');
 
 console.log('2b) Checking Round 12 icons, manifest, index.html, and typography role calls...');
 for (const iconFile of [
