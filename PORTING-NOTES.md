@@ -512,3 +512,18 @@ A17 patch + 34px PlatLogo）。现改为：
 ### ③ 验证
 
 `npm run check`（新增 2c-2 段）/ `tsc --noEmit` / `vite build` 全绿；真 Chrome 153 + Playwright 验证开关切换、computed `clip-path`、mask、`::after` 动画、localStorage 持久化、结算标题 `font-synthesis`，七视口回归零溢出零 pageerror。字体 CDN 在本沙盒 403 属出网策略，用户侧可访问、失败静默回退。
+
+---
+
+## 第 16 轮 · 四轨场景 BGM 离线渲染落地（2026-12-13）
+
+- **工具链拉取与解包**：在非 root 容器内从 Debian 12 Bookworm 官方仓库（`deb.debian.org/debian`）下载并解包预编译二进制包 `fluidsynth 2.3.1-2` + `libfluidsynth3 2.3.1-2`（LGPL-2.1+）及其运行时依赖，以及 MIT 协议通用音源 `fluidr3mono-gm-soundfont 2.315-7`（`FluidR3Mono_GM.sf3`）。
+- **四轨原创作曲与无缝环接渲染**：针对 `FW.CFG.BGM_TRACKS` 四大场景分别编排双轮回 MIDI，经 FluidSynth 渲染为 44.1 kHz 立体声 WAV 后截取第二轮实现混响尾音无缝衔接，并用系统 `ffmpeg 4.4.2`（`loudnorm I=-16:TP=-1.5` + `libvorbis -q:a 4`）输出至 `public/audio/`：
+  - `bgm_hub.ogg`（68 BPM / 56.47s / ~736 KB）
+  - `bgm_assemble.ogg`（84 BPM / 45.71s / ~722 KB）
+  - `bgm_combat.ogg`（118 BPM / 48.81s / ~922 KB）
+  - `bgm_settle.ogg`（60 BPM / 48.00s / ~670 KB）
+- **UI 与文档同步**：更新 `docs/BGM-SOURCES.md`、`NavShell.tsx`、`SettingsModal.tsx` 与 `config.js` 注释（去除“待素材”占位描述，保留解码异常静默降级机制）。`src/aosp/` 23 文件零改动；**未推送任何线上仓库**。
+
+- **推送状态更正（整合时补记）**：上述「未推送任何线上仓库」是出包时状态；本轮已随 `main` / `gh-pages` 推送上线并部署 Pages。第 10 / 11 / 12 轮各自的「未推送声明」均为当时结论，历史正文原样保留，不静默改写。
+

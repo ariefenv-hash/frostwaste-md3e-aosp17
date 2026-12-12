@@ -607,7 +607,15 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
                         <span>四轨场景背景音轨状态</span>
                       </div>
                       <span className="font-insignia text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                        {bgmStatus?.activeId || 'bgm_hub'} ({bgmStatus?.fallback ? '静默回退' : bgmStatus?.state || '待机'})
+                        {bgmStatus?.activeId || 'bgm_hub'} ({bgmStatus?.state === 'playing'
+                          ? '巡航奏鸣中'
+                          : bgmStatus?.state === 'paused'
+                            ? '后台挂起'
+                            : bgmStatus?.state === 'loading'
+                              ? '载入音轨'
+                              : bgmStatus?.state === 'fallback'
+                                ? '静默回退'
+                                : '交互后自动奏鸣'})
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -628,7 +636,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
                       ))}
                     </div>
                     <div className="text-[11px] font-stele" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                      注：成品 `.ogg` 音轨暂列为待素材，若 `public/audio/*.ogg` 缺失则静默跳过，WebAudio 实时合成 SFX 不受影响。
+                      已内置 4 轨 Ogg Vorbis 场景配乐（FluidSynth + MIT FluidR3Mono 音源渲染），按航行/织律/锚礁/碑铭自动无缝切换；解码异常时自动静默回退，不影响实时合成 SFX。
                     </div>
                   </AospCard>
                 </AospStretchList>

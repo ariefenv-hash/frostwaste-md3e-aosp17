@@ -158,6 +158,14 @@ assert.match(read('PORTING-NOTES.md'), /第 14 轮/, 'PORTING-NOTES.md must incl
 assert.match(read('docs/设定汇总.md'), /第 14 轮现行状态指针/, '设定汇总 missing Round 14 pointer');
 assert.match(read('docs/项目简介.md'), /第 14 轮现行状态指针/, '项目简介 missing Round 14 pointer');
 
+console.log('2c-3) Checking Round 16 lineage anti-regression...');
+{
+  const r16 = read('README.md');
+  assert.equal(/与既有\s*`frostwaste-md3e`\s*仓相互独立/.test(r16), false,
+    'Round 16: stale sibling-repo declaration must not return (old repo deleted 2026-12-06)');
+  assert.match(r16, /唯一权威源/, 'README must state this repo is the sole authority');
+}
+
 console.log('2c-2) Checking Round 15 fold-toast toggle and stele variable font...');
 const css15 = read('src/index.css');
 assert.match(css15, /\.toast-fold \{/, 'Fold-corner toast class missing');
@@ -189,6 +197,16 @@ for (const iconFile of [
   'public/manifest.webmanifest',
 ]) {
   assert.equal(exists(iconFile), true, `Missing Round 12 icon/manifest asset: ${iconFile}`);
+}
+for (const bgmFile of [
+  'public/audio/bgm_hub.ogg',
+  'public/audio/bgm_assemble.ogg',
+  'public/audio/bgm_combat.ogg',
+  'public/audio/bgm_settle.ogg',
+]) {
+  assert.equal(exists(bgmFile), true, `Missing Round 16 BGM track: ${bgmFile}`);
+  const hdr = fs.readFileSync(rel(bgmFile)).subarray(0, 4).toString('ascii');
+  assert.equal(hdr, 'OggS', `Invalid Ogg header in ${bgmFile}`);
 }
 const html = read('index.html');
 assert.equal(/data:image\/svg\+xml/.test(html), false, 'index.html must not contain inline data:image/svg+xml icon');

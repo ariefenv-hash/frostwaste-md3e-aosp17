@@ -683,7 +683,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               </span>
             </div>
             <div className="text-[11px] font-archive">
-              若 `public/audio/*.ogg` 尚未置入（当前标注待素材），通道自动静默降级，独立于 24 声道合成 SFX。
+              已配置 4 轨无缝循环 Ogg Vorbis 场景配乐（`public/audio/bgm_*.ogg`），独立于 24 声道合成 SFX 并在解码异常时静默降级。
             </div>
           </div>
         </AospCard>

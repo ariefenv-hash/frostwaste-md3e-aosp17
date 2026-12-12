@@ -1272,7 +1272,7 @@
     },
   };
 
-  /* 4 轨场景 BGM 注册表（未附成品音频文件，缺失时静默降级） */
+  /* 4 轨场景 BGM 注册表（public/audio/bgm_*.ogg 已落地；异常缺失时静默降级） */
   const BGM_TRACKS = {
     bgm_hub:      { id:'bgm_hub',      name:'航港静候 · Ad Portum',      scene:'hub',      url:'audio/bgm_hub.ogg',      tempo:68,  note:'主枢锚礁静谧弦声' },
     bgm_assemble: { id:'bgm_assemble', name:'织律幽思 · Textura Legis',  scene:'assemble', url:'audio/bgm_assemble.ogg', tempo:84,  note:'规则编排脉冲协奏' },
