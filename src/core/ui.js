@@ -5,11 +5,46 @@
 
   let sel = { frame: 0, slot: 'c', modIndex: undefined };
   let tab = 'assemble';
+  const navSubTab = {
+    assemble: 'slots',
+    campaign: 'cards',
+    codex: 'lore',
+    meta: 'talents',
+    theme: 'color',
+  };
   let lastHud = 0;
   let toastSeq = 1;
   const logs = [];
   const toasts = [];
   const listeners = new Set();
+
+  let interludeCur = null;
+  let interludeTimer = null;
+  const lastInterludeAt = {};
+
+  const NAV_IDS = new Set(['hub', 'campaign', 'assemble', 'shop', 'codex', 'meta', 'theme']);
+  function normalizeNavId(raw) {
+    if (!raw) return 'hub';
+    const aliases = (CFG && CFG.NAV_ALIASES) || { quickstart: 'hub', start: 'hub', quests: 'meta', puzzle: 'codex' };
+    const mapped = aliases[raw] || raw;
+    return NAV_IDS.has(mapped) ? mapped : 'hub';
+  }
+  function applyNavFontPreset(navId) {
+    const item = CFG && Array.isArray(CFG.NAV_MODEL) && CFG.NAV_MODEL.find(n => n.id === navId);
+    if (FW.Fonts && FW.Fonts.applyPreset && item && item.preset) {
+      FW.Fonts.applyPreset(item.preset);
+    }
+  }
+  function syncBgmScene() {
+    if (!Audio || !Audio.syncScene) return;
+    const g = FW.Game || {};
+    Audio.syncScene({
+      started: !!g.started,
+      over: !!g.over,
+      modal: g.modal || null,
+      tab,
+    });
+  }
 
   let hudSnap = {
     time: 0,
@@ -261,6 +296,18 @@
     const g = game || FW.Game;
     const m = g && g.modal;
     document.body.classList.toggle('modal-open', !!m);
+    if (m === 'start') {
+      tab = 'hub';
+      applyNavFontPreset('hub');
+    } else if (m === 'over') {
+      if (FW.Fonts && FW.Fonts.applyPreset) FW.Fonts.applyPreset('settle');
+    } else if (!m && g && g.started) {
+      if (FW.Fonts && FW.Fonts.applyPreset) FW.Fonts.applyPreset('combat');
+    } else if (m && NAV_IDS.has(m)) {
+      tab = m;
+      applyNavFontPreset(m);
+    }
+    syncBgmScene();
     notify();
   }
 
@@ -283,20 +330,53 @@
       dynamicTitle: (Meta && Meta.state && (Meta.state.dynamicTitle || (Meta.computeDynamicTitle && Meta.computeDynamicTitle()))) || '初航见习官',
       dialogue: g.dialogue || null,
       nodeTransition: g.nodeTransition || null,
+      interlude: interludeCur,
       hud: hudSnap,
       logs: logs.slice(),
       toasts: toasts.slice(),
       sel: { ...sel },
       tab,
+      navSubTab: { ...navSubTab },
       meta: Meta ? { ...Meta.state } : null,
       game: g,
     };
+  }
+
+  function pushInterlude(groupKey, extra) {
+    const pool = CFG && CFG.INTERLUDES && CFG.INTERLUDES[groupKey];
+    if (!Array.isArray(pool) || !pool.length) return;
+    const now = performance.now();
+    if (now - (lastInterludeAt[groupKey] || 0) < 18000) return;
+    lastInterludeAt[groupKey] = now;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    interludeCur = {
+      ...pick,
+      groupKey,
+      sub: (extra && extra.sub) || '',
+      stamp: now,
+    };
+    if (interludeTimer) clearTimeout(interludeTimer);
+    interludeTimer = setTimeout(() => {
+      interludeCur = null;
+      interludeTimer = null;
+      notify();
+    }, 4500);
+    notify();
+  }
+
+  function dismissInterlude() {
+    if (interludeTimer) { clearTimeout(interludeTimer); interludeTimer = null; }
+    if (interludeCur) {
+      interludeCur = null;
+      notify();
+    }
   }
 
   function init() { notify(); }
 
   FW.UI = {
     init, hud, toast, pushLog, renderOverlay, fmt, getSnapshot,
+    pushInterlude, dismissInterlude,
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -315,14 +395,47 @@
       }
       return res;
     },
-    setTab(t) {
-      tab = t;
+    setSubTab(section, sub) {
+      const norm = normalizeNavId(section);
+      navSubTab[norm] = sub;
       if (Audio) Audio.play('ui');
+      notify();
+    },
+    navigate(target, sub) {
+      const game = FW.Game;
+      if (!game) return;
+      if (Audio) Audio.unlock();
+      if (target === 'puzzle') navSubTab.codex = 'puzzle';
+      else if (target === 'quests') navSubTab.meta = 'quests';
+      const norm = normalizeNavId(target);
+      if (sub) navSubTab[norm] = sub;
+      tab = norm;
+      applyNavFontPreset(norm);
+      if (!game.over) {
+        game.modal = (norm === 'hub' && !game.started) ? 'start' : norm;
+        game.paused = true;
+      }
+      if (Audio) Audio.play('ui');
+      renderOverlay(game);
+    },
+    setTab(t) {
+      if (t === 'puzzle') navSubTab.codex = 'puzzle';
+      else if (t === 'quests') navSubTab.meta = 'quests';
+      const norm = normalizeNavId(t);
+      tab = norm;
+      applyNavFontPreset(norm);
+      const game = FW.Game;
+      if (game && game.modal && NAV_IDS.has(normalizeNavId(game.modal)) && game.modal !== 'over' && game.modal !== 'reward' && game.modal !== 'dialogue' && game.modal !== 'node_clear' && game.modal !== 'settings') {
+        game.modal = (norm === 'hub' && !game.started) ? 'start' : norm;
+      }
+      if (Audio) Audio.play('ui');
+      syncBgmScene();
       notify();
     },
     setSlot(frameId, slotKey, modIndex) {
       sel = { frame: frameId, slot: slotKey, modIndex };
       tab = 'assemble';
+      applyNavFontPreset('assemble');
       if (Audio) Audio.play('ui');
       notify();
     },
@@ -453,6 +566,7 @@
       game.over = false;
       game.paused = true;
       game.modal = 'start';
+      tab = 'hub';
       renderOverlay(game);
       notify();
     },
@@ -460,17 +574,33 @@
       const game = FW.Game;
       if (!game) return;
       if (Audio) Audio.unlock();
-      game.openModal(name);
+      if (name === 'over' || name === 'reward' || name === 'dialogue' || name === 'node_clear' || name === 'settings') {
+        game.openModal(name);
+        return;
+      }
+      if (name === 'puzzle') navSubTab.codex = 'puzzle';
+      else if (name === 'quests') navSubTab.meta = 'quests';
+      const norm = normalizeNavId(name);
+      tab = norm;
+      applyNavFontPreset(norm);
+      const modalName = (norm === 'hub' && !game.started) ? 'start' : norm;
+      game.modal = modalName;
+      game.paused = true;
+      if (Audio) Audio.play('ui');
+      renderOverlay(game);
+      hud(game, true);
     },
     openAssemble(tabName) {
       const game = FW.Game;
       if (!game || game.over) return;
-      if (tabName) tab = tabName;
+      const norm = tabName ? normalizeNavId(tabName) : 'assemble';
+      tab = norm;
+      applyNavFontPreset(norm);
       if (Audio) Audio.unlock();
-      if (game.modal === null || game.modal === 'assemble') {
-        game.openModal('assemble');
+      if (game.modal === null || game.modal === norm || game.modal === 'assemble') {
+        game.openModal(norm);
       } else {
-        game.modal = 'assemble';
+        game.modal = norm;
         game.paused = true;
         renderOverlay(game);
       }
@@ -553,6 +683,7 @@
       sel = { frame: 0, slot: 'c', modIndex: undefined };
       tab = 'assemble';
       logs.length = 0;
+      dismissInterlude();
       notify();
     },
   };

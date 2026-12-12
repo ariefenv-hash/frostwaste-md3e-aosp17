@@ -18,6 +18,31 @@
   --font-display: "PingFang SC", "Noto Serif SC", "Songti SC", Georgia, serif;
   --font-body: "LXGW WenKai", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-mono: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-insignia: "Google Sans Code", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-stele: "PingFang SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-archive: "LXGW WenKai", "STKaiti", "KaiTi", "PingFang SC", serif;
+
+  --fv-wght: 450;
+  --fv-wdth: 100;
+  --fv-rond: 40;
+}
+
+@property --fv-wght {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 450;
+}
+
+@property --fv-wdth {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 100;
+}
+
+@property --fv-rond {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 40;
 }
 
 * {
@@ -40,13 +65,53 @@ body,
   user-select: none;
 }
 
+.font-body-role {
+  font-family: var(--font-body);
+  font-variation-settings: "wght" var(--fv-wght, 450);
+}
+
 .font-display {
   font-family: var(--font-display);
+  font-variation-settings: "wght" var(--fv-wght, 700), "wdth" var(--fv-wdth, 100);
+}
+
+.font-insignia {
+  font-family: var(--font-insignia);
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: "wght" var(--fv-wght, 600), "ROND" var(--fv-rond, 50);
+}
+
+.font-stele {
+  font-family: var(--font-stele);
+  letter-spacing: 0.08em;
+  font-variation-settings: "wght" var(--fv-wght, 680), "wdth" var(--fv-wdth, 94);
+}
+
+.font-archive {
+  font-family: var(--font-archive);
+  font-variation-settings: "wght" var(--fv-wght, 440);
 }
 
 .font-mono-code {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* 6 Variable-Axis Presets (FONT_AXIS_PRESETS) */
+.fv-hub { --fv-wght: 520; --fv-wdth: 102; --fv-rond: 60; }
+.fv-combat { --fv-wght: 620; --fv-wdth: 96; --fv-rond: 25; }
+.fv-codex { --fv-wght: 440; --fv-wdth: 100; --fv-rond: 40; }
+.fv-verse { --fv-wght: 580; --fv-wdth: 98; --fv-rond: 70; }
+.fv-settle {
+  --fv-wght: 680;
+  --fv-wdth: 94;
+  --fv-rond: 15;
+  animation: fvSettleBreath calc(720ms * var(--m3e-motion-scale, 1)) cubic-bezier(0.05, 0.7, 0.1, 1) forwards;
+}
+.fv-mono { --fv-wght: 500; --fv-wdth: 92; --fv-rond: 0; }
+
+.pb-safe-nav {
+  padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
 }
 
 /* Wallpaper backing layer controlled by FW.DynamicColor.applyWallpaper */
@@ -134,6 +199,43 @@ body.reduced *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+}
+
+body.reduced .fv-settle {
+  --fv-wght: 700;
+  --fv-wdth: 96;
+  --fv-rond: 12;
+  opacity: 1 !important;
+  animation: none !important;
+}
+
+/* >= 840dp (WindowWidthSizeClass.Expanded) split-scene grid */
+.split-scene-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 840px) {
+  .split-scene-grid {
+    grid-template-columns: minmax(280px, 38%) minmax(0, 1fr);
+  }
+}
+
+@keyframes fvSettleBreath {
+  from {
+    opacity: 0.25;
+    --fv-wght: 420;
+    --fv-wdth: 102;
+    --fv-rond: 45;
+  }
+  to {
+    opacity: 1;
+    --fv-wght: 700;
+    --fv-wdth: 94;
+    --fv-rond: 12;
+  }
 }
 
 @keyframes aospDialogIn {

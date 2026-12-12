@@ -1,14 +1,16 @@
-/* fonts.js —— 航志宋韵字体编排层
+/* fonts.js —— 航志宋韵字体编排与可变轴矩阵层
    ------------------------------------------------------------------
-   来源：资源仓 md3e-try 第 39 轮「在线字体馆 42 项」
-   （docs/reference/online-fonts/gallery-source.html）。用户裁决采用「航志宋韵」组：
+   来源：资源仓 md3e-try 第 39 轮「在线字体馆 42 项」。用户裁决采用「航志宋韵」组：
 
-     标题 / 品牌   → 屏显臻宋   Clear Han Serif   (ZeoSeven 79)
-     正文 / 日志   → 霞鹜文楷   LXGW WenKai       (ZeoSeven 292)
-     数字 / 坐标   → Google Sans Code             (Google Fonts，latin 分片已本地化)
+     标题 / 碑铭   → 屏显臻宋   Clear Han Serif   (ZeoSeven 79)
+     正文 / 断简   → 霞鹜文楷   LXGW WenKai       (ZeoSeven 292)
+     数字 / 舰徽   → Google Sans Code             (Google Fonts，latin/latin-ext 已本地化)
 
-   【白屏纪律】石墨工坊 v3.1 教训：阻塞式 <link rel=stylesheet> 加载外链字体，
-   WebView 里 TLS 握手挂起会一直挡住后面的 type=module 脚本 → 纯白屏。三条硬约束：
+   【诚实缺口说明】仓库 public/fonts/ 仅随包入库了 google-sans-code-latin/latin-ext.woff2
+   静态分片（不含大体积中文可变 TTF）；离线或无变量轴支持时，--fv-wght / --fv-wdth / --fv-rond
+   将静默降级为系统宋楷体与常规 font-weight 指标，绝不阻塞挂载。
+
+   【白屏纪律】三条硬约束（严禁改动）：
      ① 全部字体 CSS 由 JS 动态注入，动态 link 不阻塞 module 挂载；
      ② Google Sans Code 的 latin / latin-ext 分片随包入库，APK 完全离线可用；
      ③ 中文 CDN 失败 / 超时 / 无网络一律静默回退到 CSS 里的系统宋楷兜底栈，
@@ -26,7 +28,7 @@
   let enabled = true;
   try { if (localStorage.getItem(KEY) === 'off') enabled = false; } catch (err) {}
 
-  const status = { local: 'pending', remote: 'off', loaded: [], failed: [] };
+  const status = { local: 'pending', remote: 'off', loaded: [], failed: [], preset: 'hub' };
   const cdnLinks = [];
 
   function inject(href, tag, onDone) {
@@ -79,9 +81,23 @@
     }
   }
 
+  function applyPreset(presetId) {
+    const presets = FW.CFG && FW.CFG.FONT_AXIS_PRESETS;
+    const spec = (presets && presets[presetId]) || (presets && presets.hub) || { wght: 520, wdth: 102, rond: 60 };
+    const root = document.documentElement;
+    status.preset = (presets && presets[presetId]) ? presetId : 'hub';
+    root.style.setProperty('--fv-wght', String(spec.wght));
+    root.style.setProperty('--fv-wdth', String(spec.wdth));
+    root.style.setProperty('--fv-rond', String(spec.rond));
+    root.dataset.fontPreset = status.preset;
+    return spec;
+  }
+
   FW.Fonts = {
     get enabled() { return enabled; },
     status: () => ({ ...status, loaded: [...status.loaded], failed: [...status.failed] }),
+    applyPreset,
+    currentPreset: () => status.preset,
     setEnabled(v) {
       enabled = !!v;
       try { localStorage.setItem(KEY, enabled ? 'on' : 'off'); } catch (err) {}
@@ -98,4 +114,6 @@
 
   loadLocal();
   loadRemote();
+  applyPreset('hub');
 })();
+

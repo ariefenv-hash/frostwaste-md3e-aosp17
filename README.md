@@ -4,8 +4,8 @@
 > 官方 Web 版（`@material/web`、官网曲线表）已为浏览器做过取舍，**只作旁证**；
 > 类原生系统实现可作同源验证，冲突以 AOSP 17 为准。
 
-来源：用户上传 `frostwaste-md3e-aosp17.zip`（历史初版 67 条目；上一审计包 77 条目；**本包 76 条目**）。本仓为**排除模板 + 按原码补齐**后的版本。
-> **谱系说明**：早期非 AOSP17 版 `frostwaste-md3e` 仓曾与本仓并行、未合并、未覆盖，已于 2026-12-06 删除；**本仓是星墟项目当前唯一权威源**，不要跨仓假定同值。
+来源：用户上传 `frostwaste-md3e-aosp17.zip`（历史初版 67 条目；上一审计包 77 条目；本第 12 轮包 92 条目）。本仓为**排除模板 + 按原码补齐**后的版本，
+与既有 `frostwaste-md3e` 仓相互独立，未覆盖、未合并。
 
 ## 排除的模板
 
@@ -168,18 +168,11 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 - **第 7 轮（A16/A17 原生三层补齐与主驾舱装点）**：`patchDrawables.ts` 扩至 12 层，重绘 `A16PatchEmblem` 与 `A17PatchEmblem`，加入 17 颗 `starfield` 舷窗旋转圈与双色推进焰/支架/面罩高光等飞船细节。
 - **第 8 轮（AOSP 17 官方 `android-17.0.0_r1` 真源复核与设置页 A17 去重）**：通过 BFSU/TUNA/USTC 镜像确认 12 层 patch XML、95 条 platlogo、10 条纹理均与官方 `r1` 逐值一致；设置页仅保留 1 处 A17 圆形舷窗主视觉。
 - **第 9 轮（第一星卷《初航断句 · 封环之内》剧情与卡池扩充）**：实装 6 章 25 航段（`1-1` ~ `6-5`）与 `VOL. II` 预留、预配置底座、无尽漂流 6 章解锁门禁与老档自动豁免、执律烙印舰名系统、10 组五行跨元素共鸣反应、共 20 首多格律诗律（五言 12 / 七言 3 / 词牌 3 / 楚辞 1 / 天文双语 1）、17 枚成语算子（含 `idiom_feint` / `idiom_channel` / `idiom_improv`）及 Android 16 Autopilot 巡航着陆机制。
-- **第 10 轮（审计整改、模板再清与验收脚本固化）**：回灌 `.github/workflows/deploy-pages.yml`，再次清理 `.env.example` / `metadata.json` / `bun.lock` 与 `package.json` / `vite.config.ts` / `.gitignore` 模板残留（所有保留依赖版本不动），修正 `PORTING-NOTES.md` 第 5 轮错漏条目并对齐全量闸口径，新增零新增依赖静态校验脚本 `scripts/verify-integrity.mjs`（`npm run check`）。**已于第 10 轮整合推送 `main`**。
-- **第 11 轮（Phase 0→3 诗律体式、第二星卷母题与五行相态纵深 · 全属 D 层二创设定）**：`verify-integrity.mjs` 调整为下界门禁（严守 **5 系元素 / 10 组反应 / 6 章 Vol I**）；新增 **15 类 `CFG.VERSE_FORMS`** 与 12 首旗舰诗律（共 **32 首 `isVerse` 律令 / 40 项 `EFFECTS`**）并赋能 `readMode` 计算钩子；实体化 `VOL. II` **6 项动态扇区母题**、`6 套 QUICK_PRESETS`、断简索引档案与动态第二船号 `dynamicTitle`；落地 **凝/流/炽热力学相态、`+`/`-` 同素【湮灭】、5 种残留微域与 1.1s 惰性安全阀** 及 3 枚纵深成语算子（成语总计 **20 枚** / `CFG.MODS` 25 项）。**已于本次整合推送 `main`**。
+- **第 10 轮（审计整改、模板再清与验收脚本固化）**：回灌 `.github/workflows/deploy-pages.yml`，再次清理 `.env.example` / `metadata.json` / `bun.lock` 与 `package.json` / `vite.config.ts` / `.gitignore` 模板残留（所有保留依赖版本不动），修正 `PORTING-NOTES.md` 第 5 轮错漏条目并对齐全量闸口径，新增零外部依赖静态校验脚本 `scripts/verify-integrity.mjs`（`npm run check`）。**未推送任何线上仓库**。
+- **第 11 轮（Phase 0→3 诗律体式、第二星卷母题与五行相态纵深 · 全属 D 层二创设定）**：`verify-integrity.mjs` 调整为下界门禁（严守 **5 系元素 / 10 组反应 / 6 章 Vol I**）；新增 **15 类 `CFG.VERSE_FORMS`** 与 12 首旗舰诗律（共 **32 首 `isVerse` 律令 / 40 项 `EFFECTS`**）并赋能 `readMode` 计算钩子；实体化 `VOL. II` **6 项动态扇区母题**、`6 套 QUICK_PRESETS`、断简索引档案与动态第二船号 `dynamicTitle`；落地 **凝/流/炽热力学相态、`+`/`-` 同素【湮灭】、5 种残留微域与 1.1s 惰性安全阀** 及 3 枚纵深成语算子（成语总计 **20 枚** / `CFG.MODS` 25 项）。**未推送任何线上仓库**。
+- **第 12 轮（统一架构升级：图标与字体矩阵 · 7 项自适应导航 · 双流程图闭环 · 幕间/碑铭/BGM 通道）**：
+  - **P0 图标与字体矩阵**：落地 `public/icons/` 全套 7 枚独立图形文件（`icon.svg`、`favicon.svg`、`icon-512.png`、`icon-192.png`、`maskable-512.png`、`apple-touch-icon.png`、`favicon.ico`）与 `public/manifest.webmanifest`，`index.html` 移除 inline SVG data URI；新增 `FONT_ROLES` × 5 / `FONT_AXIS_PRESETS` × 6 与 `@property --fv-wght/--fv-wdth/--fv-rond`（诚实声明：仅 `Google Sans Code` 本地常驻，中文宋楷字体仍在线按需加载/离线回退系统栈）。
+  - **P1 统一 7 项导航（`NavShell.tsx`）**：整合 `<600dp` 底部栏 / `>=600dp` 侧轨 / `>=840dp` 双栏分屏（`minmax(280px, 38%) 1fr`），覆盖 `锚礁 hub` / `星路 campaign` / `织律 assemble` / `行商 shop` / `断简 codex`（含秘钥解密第 5 子页）/ `烙印 meta`（含悬赏长契）/ `星象 theme`（单一业务 DOM 树，兼容旧别名）。
+  - **P2 双流程图闭环**：纯 React + `<svg>` 实现 `CombatFlowCanvas.tsx`（与 `game.frames` 双向同步 + `[经典槽位 | 因果织机图]` 切换）与 `CampaignFlowMap.tsx`（Vol I 25 航段 + `clearedStages >= 6` 门禁 + Vol II 母题），由 `scripts/verify-flow-graph.mjs` 执行拓扑闭合校验。
+  - **P3 幕间短刻、碑铭与 BGM 通道**：新增非阻塞 `InterludeOverlay.tsx`（5 组 18s 冷却短刻）、结算 4 类 `SETTLEMENT_STELES` 碑铭与 `audio.js` 独立 `bgmGain` 音轨层（`.ogg` 文件当前标注 **`待素材`**，缺失时静默降级）；新增 `docs/设定汇总.md`、`docs/项目简介.md`、`docs/BGM-SOURCES.md`。`src/aosp/` 23 文件零改动；**未推送任何线上仓库**。
 
-
-
----
-
-## 第 11 轮整合说明（本次推送）
-
-- 来源包 `frostwaste-md3e-aosp17.zip.txt`：**76 条目** / 410,922 B / sha256 `b5fd3e98…2bac`，`testzip()` 无损坏；与第 10 轮包逐文件比对：14 个文件变化、62 个一致、无增删条目。
-- 按既有纪律**选择性整合**：`src/` 全量取新包；`docs/` 两份交接文档、1–10 轮历史记录、已验证的 Node 22 Pages 部署链、精简工程配置**取线上**，未整包覆盖。
-- 新增内容全部为 **D 层二创设定**：15 类 `VERSE_FORMS` / 32 首 `isVerse` 律令 / `readMode` 计算钩子、6 项 `VOL2_MOTIFS`、6 套 `QUICK_PRESETS`、断简索引与动态舰号、五行相态 / 同素湮灭 / 残留微域 / 惰性安全阀 / 3 枚成语算子。AOSP 17 真源资产 32 个文件逐字节未动，存档键 `frostwaste.save.v1` 与 `applyLegacyExemption` 未动。
-- 自检改为**下界门禁**（严守 5 系元素 / 10 组反应 / 6 章 Vol I），并逐首校验 `form` / `lineRule` / `readMode`；整合时另行松绑 4 处与文档标题、条目数、构建命令耦合的字面断言。
-- 旧仓 `frostwaste-md3e` 已于 2026-12-06 删除，本仓为唯一权威源。
-- 状态：本次已推送 `main`，`gh-pages` 由工作流自动重建。完整逐项对照见 `PORTING-NOTES.md` 第 11 轮。

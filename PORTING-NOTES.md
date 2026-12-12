@@ -408,7 +408,7 @@ A17 patch + 34px PlatLogo）。现改为：
 2. **P1 文档清单逐名对齐**：修正第 5 轮清单中的分支简称（补全为 `若遇强敌则贯破 (if_boss)` / `若高速巡航则连射 (if_moving)`）、拆分并纠偏 6 枚成语与 3 枚主线交互算子、更正 4 首五言律令中的错记条目（改回 `赤焰踏风行 (verse_ember_halo)`）、修正 3 件主动道具 + 5 类商店/掉落 case（移除不存在的虚构第 4 件道具条目），并将第 9 轮星卷剧情/玩法扩充单列成章。
 3. **P2 轮次编号与全量闸统一**：将 `src/core/config.js` 的「第 6 轮定调扩充」注释改为中性表述「第一星卷主线扩充」，在本文档开头声明项目线轮次与 `md3e-try` 注释轮次互不隶属，统一 `16dp` 门禁表述为「实现层无 16dp 变体启用（说明性注释允许保留）」，并同步更新 `README.md`。
 4. **P3 静态自检脚本固化**：新增零外部依赖校验脚本 `scripts/verify-integrity.mjs`（`npm run check`），固化模板清理、workflow 存在性、配置计数与中文 label 对齐、全量闸（过冲/渐变/`spawnRipple`/`0.085`/实现层 `16dp`/拉伸平移）及全库 `.js` / `.ts` / `.tsx` 语法解析。
-5. **推送状态更正**：第 10 轮的本地整改包后续已整合进 `main` 并推送（见下方第 11 轮整合说明）；本段当时标注的本地状态为历史记录，保留供追溯。
+5. **未推送声明**：本轮仅完成本地仓库源码整改、静态自检、`npm run build` / `tsc --noEmit` 验收及压缩包重构，**未推送**至任何远程仓库。
 
 
 ---
@@ -439,18 +439,29 @@ A17 patch + 34px PlatLogo）。现改为：
 - **同素正负极碰撞 (`CFG.ELEM_POLARITIES`)**：副效触发与新成语切换 `+`/`-` 极性，同元素顺逆极相撞触发 `1.48×` **【湮灭】** 并回充各时钟框 `+0.30s`（不增加第 11 种跨元素反应）。
 - **反应余波微域 (`CFG.RESIDUE_SPECS`) 与惰性安全阀 (`CFG.INERT_SPEC`)**：反应与湮灭后于落点留存 `霜径` / `烬痕` / `雷纹` / `汐涡` / `曜斑` 短效微域，并给予目标 `1.1s` 惰性断链保护期（常规附着转为 `+4` 护盾；太曜、破甲或专属算子可直接 **破惰** 引爆 `+40%` 伤）。
 - 新增 3 枚 Phase 3 成语算子：**`阴阳倒错 (idiom_polarity)`**、**`三态凝炽 (idiom_phase_lock)`**、**`缄默断链 (idiom_inert_valve)`**（成语总计 20 枚 / `CFG.MODS` 共 25 项）；设定集「五行元素与反应」页签增补相态/湮灭/微域/惰性完整阐释。
-- **推送状态**：本轮内容已于 2026-12-06 整合进 `main` 并推送，见下方「第 11 轮整合说明」。
-
+- **未推送声明**：本轮所有改动、校验脚本及本地压缩包均仅停留在本地工作区，**未推送**至远程仓库。
 
 
 ---
 
-## 第 11 轮整合说明（本次推送 · 选择性整合）
+## 第 12 轮 · P0→P4 全体验架构升级（图标/字体矩阵 · 7 项导航 · 双流程图 · 幕间/碑铭/BGM · 全量门禁）
 
-来源：用户上传 `frostwaste-md3e-aosp17.zip.txt`（**76 条目** / 410,922 B / sha256 `b5fd3e98…2bac`）。该包由另一实例完成第 11 轮 D 层扩充；本次在既有 `main`（第 10 轮 `c1b731e`）之上沿用第 9 轮写明的纪律整合：
+严格遵循 **P0 → P1 → P2 → P3 → P4** 顺序执行，**`src/aosp/` 23 文件、`package.json` 依赖版本、`capacitor.config.json` 与既有存档底盘（`frostwaste.save.v1` / `applyLegacyExemption`）一字未改**：
 
-- **取新包**：`src/` 52 个文件全量替换（12 首新律令均有 `effects.js` case 实现；`polMode` / `phaseBoost` / `inertBreaker` / `readMode` / `VOL2_MOTIFS` / `getBrokenSlipArchive` / `dynamicTitle` 均在 data/effects/entities/game/meta/UI 有消费点，已逐项核查）；`scripts/verify-integrity.mjs` 换成下界门禁版。
-- **取线上**：`docs/设定汇总.md` / `docs/项目简介.md`、1–10 轮历史记录、Node 22 Pages 部署链、`package.json`（`clean` 已去 `server.js`）、`vite.config.ts`、`.gitignore`、`.github/workflows/deploy-pages.yml` 原样保留，**未整包覆盖**。
-- **整合时修订**：README 第 7–8 行条目数按本包记为 76（区分初版 67 / 上一审计包 77）并回填「旧仓已删除、本仓唯一权威源」谱系；第 10 / 11 轮摘要与本文档两处本地状态声明改为推送状态更正；自检脚本 4 处字面耦合断言松绑（构建命令兼容 `npx vite build`、条目数不锁死、文档标题不锁死、逐 label 复述不再强制）。
-- **全量核查**：模板三文件 0、过冲曲线 / CSS 渐变 / `spawnRipple` / `0.085` / 旧清单别名 源码 0 命中；aosp + theme 共 32 个真源文件逐字节未变；21 个 `.js` `node --check`、30 个 `.ts/.tsx` esbuild 解析全过；`npm run check` 与生产构建通过。
-- **状态**：本次已推送 `main`，`gh-pages` 由工作流自动重建。
+1. **P0 · 应用图标全家桶与可变字体矩阵**：
+   - 生成 `public/icons/` 全套独立文件：`icon.svg`、`favicon.svg`、`icon-512.png`（512×512）、`icon-192.png`（192×192）、`maskable-512.png`（512×512）、`apple-touch-icon.png`（180×180）、`favicon.ico`（16/32/48 多分辨率），配套 `public/manifest.webmanifest` 并更新 `index.html`（清除 `data:image/svg+xml` 内联 URI）。
+   - `src/index.css` 注册 `@property --fv-wght` / `--fv-wdth` / `--fv-rond`，定义 5 类角色类（`.font-body-role` / `.font-display` / `.font-insignia` / `.font-stele` / `.font-archive`）与 6 组预设（`.fv-hub` / `.fv-combat` / `.fv-codex` / `.fv-verse` / `.fv-settle` / `.fv-mono`，含 `body.reduced` 终态落点）。`src/theme/fonts.js` 保留 3 条白屏防御并新增 `applyPreset()` / `currentPreset()`，明示中文动态宋楷字体未随仓离线打包（仅 `google-sans-code` woff2 本地常驻）。
+2. **P1 · 统一 7 项导航与单 DOM 响应式外壳 (`NavShell.tsx` + `ui.js`)**：
+   - `CFG.NAV_MODEL` 定义 7 项主导航（`hub` / `campaign` / `assemble` / `shop` / `codex` / `meta` / `theme`）及 `NAV_ALIASES` 旧路由映射（`quickstart->hub`、`quests->meta`、`puzzle->codex`）。
+   - `NavShell.tsx` 使用单一业务 DOM 树响应断点：`<600dp` 呈底部固定栏（适配 `env(safe-area-inset-bottom)`），`>=600dp` 呈左侧垂直导航轨，`>=840dp` 分屏场景（`CFG.SPLIT_SCENES`）采用 `minmax(280px, 38%) 1fr`。5 类字体角色 CSS 类在 `src/components/*.tsx` 中每类均有 `>=2` 处真实调用。
+3. **P2 · 双流程图闭环 (`CombatFlowCanvas.tsx` · `CampaignFlowMap.tsx` · `verify-flow-graph.mjs`)**：
+   - `RuleAssembler.tsx` 内置 `[经典槽位 | 因果织机图]` `AospTabs` 切换，`CombatFlowCanvas.tsx`（纯 React + `<svg>`）与 `game.frames`、`FW.Data.assign/unequipSlot` 双向实时同步，并内置 3 套 `COMBAT_FLOW_TEMPLATES`、节点拖拽/画布缩放及触屏端口点选配对兜底。
+   - `HubModals.tsx` 闯关页内置 `[星章卡片 | 星路拓扑图]` 切换，`CampaignFlowMap.tsx` 映射 Vol I 25 航段、6 枚断简、`clearedStages >= 6` 星门门禁与 Vol II 6 项母题。
+   - 新增 `scripts/verify-flow-graph.mjs`（并入 `npm run check`），检验全部节点类型/CFG 引用、单入口/出口、网关 `>=2` 出边、BFS 连通性与循环边显式 `cyclic: true` + 有界 `maxHops > 0`。
+4. **P3 · 幕间短刻、4 类勒石碑铭与 BGM 通道**：
+   - `InterludeOverlay.tsx` + `entities.js` / `game.js` / `ui.js` 联动 `凝→流`、`流→炽`、反应残留/同素湮灭、破惰引爆与里程碑航段，触发 5 组非阻塞幕间短刻（组间 18s 冷却、4.5s 自动淡出）。
+   - `GameModals.tsx` 结算弹窗依据战局归属渲染 4 类 `SETTLEMENT_STELES`（`PORTAE PATENT` / `ITER PERPETUUM` / `ULTRA LIMEN` / `EX FRAGMENTIS`），应用 `.font-stele` + `.fv-settle`。
+   - `src/core/audio.js` 保留 ①–④ 声明与 14 项 `P.*` SFX 原封不动，补充第 ⑤ 项说明：通过独立 `bgmGain` 接入 `master`（不占 `MAX_VOICES=24`），支持 `visibilitychange` 后台挂起恢复与 `audio/*.ogg` 缺失静默降级（当前标注 `待素材`）。
+5. **P4 · 文档同步、全量闸与压缩包重构**：
+   - 新建 `docs/设定汇总.md`、`docs/项目简介.md`、`docs/BGM-SOURCES.md`，扩充 `scripts/verify-integrity.mjs` 涵盖图标/清单/字体矩阵/导航/幕间/碑铭/BGM 与拓扑校验。**未推送**至任何线上仓库，已清模板文件并于本地重打 `frostwaste-md3e-aosp17.zip`。
+

@@ -10,6 +10,7 @@ import {
   Sparkles,
   Star,
   Trophy,
+  GitBranch,
 } from 'lucide-react';
 import {
   A14RocketEmblem,
@@ -26,12 +27,15 @@ import {
   PlanetRingIcon,
   SpacecraftIcon,
 } from '../aosp';
+import { CampaignFlowMap } from './CampaignFlowMap';
 
 export type HubSection = 'quickstart' | 'campaign' | 'meta' | 'codex' | 'quests' | 'puzzle';
 
 export interface HubModalsProps {
   snapshot: any;
   section: HubSection;
+  embedded?: boolean;
+  embeddedSubTab?: string;
 }
 
 const EnemyGlyphSvg: React.FC<{ shape: string; color: string; size?: number }> = ({
@@ -100,16 +104,32 @@ const EnemyGlyphSvg: React.FC<{ shape: string; color: string; size?: number }> =
   );
 };
 
-export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
-  const { game, started } = snapshot;
+export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section, embedded = false, embeddedSubTab }) => {
+  const { game, started, navSubTab } = snapshot;
   const FW = (window as any).FW || {};
   const CFG = FW.CFG;
   const Meta = FW.Meta;
   const UI = FW.UI;
 
-  const [codexTab, setCodexTab] = useState<'lore' | 'elements' | 'grammar' | 'world'>('lore');
+  const [localCodexTab, setLocalCodexTab] = useState<'lore' | 'elements' | 'grammar' | 'world' | 'puzzle'>('lore');
   const [verseFormFilter, setVerseFormFilter] = useState<string>('all');
   const [quickIdx, setQuickIdx] = useState<number>(0);
+
+  const codexTab: 'lore' | 'elements' | 'grammar' | 'world' | 'puzzle' =
+    section === 'puzzle'
+      ? 'puzzle'
+      : embedded
+        ? ((embeddedSubTab || navSubTab?.codex || 'lore') as any)
+        : localCodexTab;
+  const setCodexTab = (v: 'lore' | 'elements' | 'grammar' | 'world' | 'puzzle') => {
+    if (embedded && UI?.setSubTab) UI.setSubTab('codex', v);
+    else setLocalCodexTab(v);
+  };
+  const campaignView: 'cards' | 'map' = navSubTab?.campaign === 'map' ? 'map' : 'cards';
+  const metaView: 'talents' | 'quests' =
+    section === 'quests'
+      ? 'quests'
+      : ((embeddedSubTab || navSubTab?.meta || 'talents') as any);
 
   // Puzzle 1: Verse Assembly
   const [p1Cond, setP1Cond] = useState<string>('boss');
@@ -204,40 +224,29 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
   const quickPresets: any[] = CFG.QUICK_PRESETS || [];
   const activePreset = quickPresets[quickIdx] || quickPresets[0];
 
-  return (
-    <AospDialog
-      open
-      maxWidth={980}
-      onClose={() => UI.closeModal()}
-      showCloseButton={true}
-      icon={<A16PatchEmblem size={22} />}
-      title={titleMap[section]}
-      subtitle={`持有星徽 ${metaState?.emblems ?? 0} · 累计出航 ${metaState?.totalRuns ?? 0} 次`}
-      headerActions={
-        <AospButton variant="tonal" size="sm" onClick={() => UI.closeModal()}>
-          {started ? '返回星域' : '返回主枢'}
-        </AospButton>
-      }
-    >
-      <div className="mb-4">
-        <AospTabs
-          value={section}
-          onChange={(v) => UI.openModal(v)}
-          items={[
-            { id: 'quickstart', label: '快速上手', icon: <Rocket size={14} /> },
-            { id: 'campaign', label: '闯关星章', icon: <Compass size={14} /> },
-            { id: 'meta', label: '长期养成', badge: `${metaState?.emblems ?? 0}`, icon: <Sparkles size={14} /> },
-            { id: 'codex', label: '设定集', icon: <BookOpen size={14} /> },
-            { id: 'quests', label: '任务悬赏', icon: <ClipboardCheck size={14} /> },
-            {
-              id: 'puzzle',
-              label: '秘钥解密',
-              badge: `${Object.keys(solvedMap).length}/4`,
-              icon: <KeyRound size={14} />,
-            },
-          ]}
-        />
-      </div>
+  const innerContent = (
+    <div className="font-body-role">
+      {!embedded && (
+        <div className="mb-4">
+          <AospTabs
+            value={section}
+            onChange={(v) => UI.openModal(v)}
+            items={[
+              { id: 'quickstart', label: '快速上手', icon: <Rocket size={14} /> },
+              { id: 'campaign', label: '闯关星章', icon: <Compass size={14} /> },
+              { id: 'meta', label: '长期养成', badge: `${metaState?.emblems ?? 0}`, icon: <Sparkles size={14} /> },
+              { id: 'codex', label: '设定集', icon: <BookOpen size={14} /> },
+              { id: 'quests', label: '任务悬赏', icon: <ClipboardCheck size={14} /> },
+              {
+                id: 'puzzle',
+                label: '秘钥解密',
+                badge: `${Object.keys(solvedMap).length}/4`,
+                icon: <KeyRound size={14} />,
+              },
+            ]}
+          />
+        </div>
+      )}
 
       {/* SECTION 0: QUICK START GUIDE & BUILD SIMULATOR */}
       {section === 'quickstart' && (
@@ -410,16 +419,24 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
       {section === 'campaign' && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-            <span>
-              B+ 多节点航程制 · 章内继承所有航律框/扩容/词条。通关第 01～06 章撞破静默封环即可正式解锁【无尽漂流】。
-            </span>
-            <span className="font-mono-code font-semibold tabular-nums" style={{ color: snapshot.endlessUnlocked ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-tertiary)' }}>
+            <AospTabs
+              value={campaignView}
+              onChange={(v) => UI.setSubTab?.('campaign', v)}
+              items={[
+                { id: 'cards', label: '星章卡片', icon: <Compass size={14} /> },
+                { id: 'map', label: '星路拓扑图', icon: <GitBranch size={14} /> },
+              ]}
+            />
+            <span className="font-insignia font-semibold tabular-nums" style={{ color: snapshot.endlessUnlocked ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-tertiary)' }}>
               {snapshot.endlessUnlocked
                 ? '无尽漂流已解锁 ✓'
                 : `无尽门禁：${snapshot.clearedVol1 ?? 0} / 6 章`}
             </span>
           </div>
 
+          {campaignView === 'map' ? (
+            <CampaignFlowMap snapshot={snapshot} />
+          ) : (
           <AospStretchList className="max-h-[460px] pr-0.5">
             <div className="flex flex-col gap-4">
               {(CFG.VOLUMES || []).map((vol: any) => {
@@ -620,11 +637,12 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
               })}
             </div>
           </AospStretchList>
+          )}
         </div>
       )}
 
-      {/* SECTION 2: META-PROGRESSION TALENTS */}
-      {section === 'meta' && (
+      {/* SECTION 2: META-PROGRESSION TALENTS (AND NESTED QUESTS WHEN EMBEDDED) */}
+      {(section === 'meta' && metaView === 'talents') && (
         <div className="flex flex-col gap-3">
           <AospCard variant="tonal" className="p-3.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -690,21 +708,24 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
       )}
 
       {/* SECTION 3: CODEX & WORLDBUILDING */}
-      {section === 'codex' && (
+      {(section === 'codex' || section === 'puzzle') && codexTab !== 'puzzle' && (
         <div className="flex flex-col gap-3">
-          <div className="overflow-x-auto aosp-scroll">
-            <AospButtonGroup
-              size="sm"
-              value={codexTab}
-              onChange={(v) => setCodexTab(v as any)}
-              options={[
-                { value: 'lore', label: '星墟编年' },
-                { value: 'elements', label: '五行元素与反应' },
-                { value: 'grammar', label: '分支·成语·五言诗' },
-                { value: 'world', label: '星域风貌与十族图鉴' },
-              ]}
-            />
-          </div>
+          {!embedded && (
+            <div className="overflow-x-auto aosp-scroll">
+              <AospButtonGroup
+                size="sm"
+                value={codexTab}
+                onChange={(v) => setCodexTab(v as any)}
+                options={[
+                  { value: 'lore', label: '星墟编年' },
+                  { value: 'elements', label: '五行元素与反应' },
+                  { value: 'grammar', label: '分支·成语·五言诗' },
+                  { value: 'world', label: '星域风貌与十族图鉴' },
+                  { value: 'puzzle', label: '秘钥解密' },
+                ]}
+              />
+            </div>
+          )}
 
           <AospStretchList className="max-h-[430px] pr-0.5">
             {codexTab === 'lore' && (
@@ -1274,7 +1295,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
       )}
 
       {/* SECTION 4: QUESTS & BOUNTIES */}
-      {section === 'quests' && (
+      {(section === 'quests' || (section === 'meta' && metaView === 'quests')) && (
         <AospStretchList className="max-h-[450px] pr-0.5">
           <div className="flex flex-col gap-4">
             <div>
@@ -1360,7 +1381,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
       )}
 
       {/* SECTION 5: INTERACTIVE PUZZLES */}
-      {section === 'puzzle' && (
+      {(section === 'puzzle' || (section === 'codex' && codexTab === 'puzzle')) && (
         <AospStretchList className="max-h-[455px] pr-0.5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {/* Puzzle 1 */}
@@ -1566,6 +1587,27 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section }) => {
           </div>
         </AospStretchList>
       )}
+    </div>
+  );
+
+  if (embedded) return innerContent;
+
+  return (
+    <AospDialog
+      open
+      maxWidth={980}
+      onClose={() => UI.closeModal()}
+      showCloseButton={true}
+      icon={<A16PatchEmblem size={22} />}
+      title={titleMap[section]}
+      subtitle={`持有星徽 ${metaState?.emblems ?? 0} · 累计出航 ${metaState?.totalRuns ?? 0} 次`}
+      headerActions={
+        <AospButton variant="tonal" size="sm" onClick={() => UI.closeModal()}>
+          {started ? '返回星域' : '返回主枢'}
+        </AospButton>
+      }
+    >
+      {innerContent}
     </AospDialog>
   );
 };

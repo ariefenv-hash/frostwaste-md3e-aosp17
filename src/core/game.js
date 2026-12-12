@@ -339,6 +339,9 @@
       default: break;
     }
 
+    if (!isResume && (safeIdx === 0 || node.type === 'boss' || node.type === 'duallock_ch6' || node.type === 'epilogue_ch6')) {
+      if (UI && UI.pushInterlude) UI.pushInterlude('chapter_gate', { sub: node.label });
+    }
     UI.pushLog(`进入航段 ${node.label}：${node.objective}`, 'ok');
     UI.hud(G, true);
   };

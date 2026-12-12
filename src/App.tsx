@@ -3,6 +3,7 @@ import { AospSnackbarStack } from './aosp';
 import { HudOverlay } from './components/HudOverlay';
 import { GameModals } from './components/GameModals';
 import { SettingsModal } from './components/SettingsModal';
+import { InterludeOverlay } from './components/InterludeOverlay';
 
 function readUiSnapshot() {
   const FW = (window as any).FW;
@@ -25,6 +26,8 @@ function readUiSnapshot() {
     shipMotto: '一苇渡星海',
     dialogue: null,
     nodeTransition: null,
+    interlude: null,
+    navSubTab: { assemble: 'slots', campaign: 'cards', codex: 'lore', meta: 'talents', theme: 'color' },
     hud: {
       time: 0,
       timeFmt: '00:00',
@@ -100,6 +103,7 @@ export default function App() {
       <canvas id="game" className="fixed inset-0 z-10 block w-full h-full" />
 
       <HudOverlay snapshot={snapshot} />
+      <InterludeOverlay snapshot={snapshot} />
       <GameModals snapshot={snapshot} />
       <SettingsModal
         open={snapshot.modal === 'settings'}

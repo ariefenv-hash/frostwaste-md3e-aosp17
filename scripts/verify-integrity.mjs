@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import esbuild from 'esbuild';
+import { verifyFlowGraphs } from './verify-flow-graph.mjs';
 
 const ROOT = process.cwd();
 const rel = (p) => path.join(ROOT, p);
@@ -104,15 +105,56 @@ console.log('   Verse forms:', JSON.stringify(formStats));
 console.log('   Read modes:', JSON.stringify(readModeStats));
 console.log('   ELEM_PHASES:', Object.keys(CFG.ELEM_PHASES).join('/'));
 
+assert.ok(CFG.FONT_AXIS_PRESETS && Object.keys(CFG.FONT_AXIS_PRESETS).length >= 6, 'CFG.FONT_AXIS_PRESETS must define at least 6 presets');
+assert.ok(CFG.FONT_ROLES && Object.keys(CFG.FONT_ROLES).length >= 5, 'CFG.FONT_ROLES must define at least 5 roles');
+assert.ok(Array.isArray(CFG.NAV_MODEL) && CFG.NAV_MODEL.length >= 7, 'CFG.NAV_MODEL must define at least 7 navigation items');
+assert.ok(CFG.SPLIT_SCENES && CFG.SPLIT_SCENES.minWidthDp === 840, 'CFG.SPLIT_SCENES must configure >=840dp split grid');
+assert.ok(CFG.INTERLUDES && Object.keys(CFG.INTERLUDES).length >= 5, 'CFG.INTERLUDES must define 5 interlude groups');
+assert.ok(CFG.SETTLEMENT_STELES && Object.keys(CFG.SETTLEMENT_STELES).length >= 4, 'CFG.SETTLEMENT_STELES must define at least 4 steles');
+assert.ok(CFG.BGM_TRACKS && Object.keys(CFG.BGM_TRACKS).length >= 4, 'CFG.BGM_TRACKS must define at least 4 tracks');
+
+const flowSummary = verifyFlowGraphs(CFG);
+console.log(`   Flow graphs verified -> combat:${flowSummary.combatTemplates}, campaign:${flowSummary.campaignGraphs}`);
+
 const notes = read('PORTING-NOTES.md');
 const readme = read('README.md');
 assert.match(notes, /第 9 轮/, 'PORTING-NOTES.md must include 第 9 轮');
 assert.match(notes, /第 10 轮/, 'PORTING-NOTES.md must include 第 10 轮');
 assert.match(notes, /第 11 轮/, 'PORTING-NOTES.md must include 第 11 轮');
-// 条目数按打包时实际统计，不锁死字面数字（历史 67 / 审计包 77 / 本包 76 需区分）
+assert.match(notes, /第 12 轮/, 'PORTING-NOTES.md must include 第 12 轮');
+// 条目数按打包时实际统计，不锁死字面数字（历史 67 / 审计包 77 / 本包 92 需区分）
 assert.match(readme, /条目/, 'README.md must record source archive entry count');
 assert.match(readme, /第 11 轮|体式|第二星卷/, 'README.md must summarize the latest round');
+assert.match(readme, /第 12 轮/, 'README.md must summarize Round 12');
 assert.equal(/第 6 轮定调扩充/.test(configSrc), false, 'config.js must not collide with 第 6 轮 numbering');
+
+for (const docPath of ['docs/设定汇总.md', 'docs/项目简介.md', 'docs/BGM-SOURCES.md']) {
+  assert.equal(exists(docPath), true, `Missing required Round 12 doc: ${docPath}`);
+}
+
+console.log('2b) Checking Round 12 icons, manifest, index.html, and typography role calls...');
+for (const iconFile of [
+  'public/icons/icon.svg',
+  'public/icons/favicon.svg',
+  'public/icons/icon-512.png',
+  'public/icons/icon-192.png',
+  'public/icons/maskable-512.png',
+  'public/icons/apple-touch-icon.png',
+  'public/icons/favicon.ico',
+  'public/manifest.webmanifest',
+]) {
+  assert.equal(exists(iconFile), true, `Missing Round 12 icon/manifest asset: ${iconFile}`);
+}
+const html = read('index.html');
+assert.equal(/data:image\/svg\+xml/.test(html), false, 'index.html must not contain inline data:image/svg+xml icon');
+assert.match(html, /manifest\.webmanifest/, 'index.html must link manifest.webmanifest');
+
+const compFiles = walk(rel('src/components'), ['.tsx']);
+const compAllText = compFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+for (const roleCls of ['font-body-role', 'font-display', 'font-insignia', 'font-stele', 'font-archive']) {
+  const hits = (compAllText.match(new RegExp(roleCls, 'g')) || []).length;
+  assert.ok(hits >= 2, `Font role class .${roleCls} must appear >= 2 times across src/components/*.tsx (got ${hits})`);
+}
 
 const documentedLabels = [
   '星芒暴击', '星域巡航', '道具共振',

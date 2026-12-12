@@ -195,7 +195,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
       <div className="mb-4">
         <AospTabs
           value={activeTab}
-          onChange={setActiveTab}
+          onChange={(v) => setActiveTab(v as SettingsTab)}
           items={[
             { id: 'color', label: '动态取色', icon: <Palette size={14} /> },
             { id: 'appearance', label: '外观与动效', icon: <Sliders size={14} /> },
@@ -503,6 +503,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                 }}
               />
             </div>
+
+            {FW.CFG?.FONT_AXIS_PRESETS && (
+              <div className="pt-1">
+                <div className="text-[12px] mb-1.5" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                  可变字体气韵预设（当前：{FW.Fonts?.currentPreset?.() || 'hub'}）
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.values(FW.CFG.FONT_AXIS_PRESETS).map((fp: any) => (
+                    <AospButton
+                      key={fp.id}
+                      variant={FW.Fonts?.currentPreset?.() === fp.id ? 'filled' : 'outlined'}
+                      size="xs"
+                      onClick={() => {
+                        FW.Fonts?.applyPreset?.(fp.id);
+                        UI?.toast(`已应用字体轴预设：${fp.label}`);
+                      }}
+                    >
+                      {fp.label}
+                    </AospButton>
+                  ))}
+                </div>
+              </div>
+            )}
           </AospCard>
 
           <AospCard variant="filled" className="p-4 flex flex-col gap-3">
@@ -628,6 +651,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               checked={theme.vibrate}
               onChange={(v) => Theme.set({ vibrate: v })}
             />
+          </div>
+
+          <div
+            className="pt-3 text-[12px] flex flex-col gap-1"
+            style={{
+              borderTop: '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent)',
+              color: 'var(--md-sys-color-on-surface-variant)',
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--md-sys-color-on-surface)' }}>场景 BGM 音轨通道</span>
+              <span className="font-insignia text-[11px]" style={{ color: 'var(--md-sys-color-primary)' }}>
+                {Audio?.bgmStatus?.()?.activeId || 'bgm_hub'} ({Audio?.bgmStatus?.()?.state || 'idle'})
+              </span>
+            </div>
+            <div className="text-[11px] font-archive">
+              若 `public/audio/*.ogg` 尚未置入（当前标注待素材），通道自动静默降级，独立于 24 声道合成 SFX。
+            </div>
           </div>
         </AospCard>
       )}

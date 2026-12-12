@@ -163,6 +163,7 @@
       isResidue: true,
       noElem: true,
     });
+    if (FW.UI && FW.UI.pushInterlude) FW.UI.pushInterlude('residue_echo');
   }
 
   function grantShield(game, amt) {
@@ -186,7 +187,13 @@
     const elem = CFG.element(elementId);
     if (!elem) return;
 
+    const prevPhase = resolvePhase(game);
     game.elemHeat = Math.min(100, (game.elemHeat || 0) + (opt.phaseBoost ? 9 : 6));
+    const nextPhase = resolvePhase(game);
+    if (prevPhase && nextPhase && prevPhase.id !== nextPhase.id && FW.UI && FW.UI.pushInterlude) {
+      if (nextPhase.id === 'flowing') FW.UI.pushInterlude('phase_flow');
+      else if (nextPhase.id === 'blazing') FW.UI.pushInterlude('phase_blaze');
+    }
 
     if (elementId === 'frost') {
       e.slow = Math.max(e.slow || 0, 2.2);
@@ -208,6 +215,7 @@
       if (elementId === 'astral' || opt.armorBreak || opt.inertBreaker) {
         e.inertT = 0;
         floatText(game, e.x, e.y - e.r - 22, '破惰!', '#FFD678');
+        if (FW.UI && FW.UI.pushInterlude) FW.UI.pushInterlude('inert_shatter');
         damageEnemy(game, e, Math.max(8, baseDmg) * (IS.shatterRatio || 0.40), {
           color: '#FFD678',
           armorBreak: true,

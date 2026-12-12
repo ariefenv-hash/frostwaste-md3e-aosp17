@@ -1,28 +1,147 @@
-/* audio.js —— 零音频文件：全部用 OscillatorNode + 实时生成的噪声缓冲合成。
+/* audio.js —— 零音频文件合成 SFX + 第 12 轮可选背景音轨（BGM）通道：
    近似声明：① 噪声用一段伪随机 Float32Array 近似白噪声，非真随机也不是粉噪；
    ② 音量包络用指数/线性斜坡近似真实乐器 ADSR；
    ③ 扫频用 linearRampToValueAtTime 近似连续多普勒；
-   ④ 同时发声数做硬上限，近似人耳掩蔽，不做真实混音总线。 */
+   ④ 同时发声数做硬上限，近似人耳掩蔽，不做真实混音总线；
+   ⑤ 可选 BGM 通道通过独立 bgmGain 接入 master，不占 MAX_VOICES 配额，切页退隐自动挂起，缺失外部 audio/*.ogg 素材时静默降级不阻塞实时合成 SFX。 */
 (function () {
   const FW = (window.FW = window.FW || {});
   let ctx = null, noiseBuf = null, master = null, muted = false, voices = 0;
   let volume = 1;   // M3E 设置：主音量 0..1（单一真源）
   const MAX_VOICES = 24;
 
+  // P3 BGM Layer state (independent from MAX_VOICES)
+  let bgmGain = null;
+  let bgmSource = null;
+  let activeTrackId = null;
+  let pendingTrackId = 'bgm_hub';
+  let bgmState = 'idle'; // 'idle' | 'loading' | 'playing' | 'fallback' | 'paused'
+  let visListenerBound = false;
+  const bgmCache = new Map(); // id -> AudioBuffer | null (null = missing/unreadable)
+
+  function stopBgmSource() {
+    if (bgmSource) {
+      try { bgmSource.onended = null; bgmSource.stop(); } catch (e) {}
+      try { bgmSource.disconnect(); } catch (e) {}
+      bgmSource = null;
+    }
+  }
+
+  function startBgmBuffer(buf, trackId) {
+    if (!ctx || !bgmGain || !buf) return;
+    stopBgmSource();
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const now = ctx.currentTime;
+    bgmGain.gain.cancelScheduledValues(now);
+    bgmGain.gain.setValueAtTime(0.0001, now);
+    bgmGain.gain.linearRampToValueAtTime(0.55, now + 0.65);
+    src.connect(bgmGain);
+    src.start(now);
+    bgmSource = src;
+    activeTrackId = trackId;
+    bgmState = (typeof document !== 'undefined' && document.hidden) ? 'paused' : 'playing';
+  }
+
+  function loadAndPlayBgm(trackId) {
+    pendingTrackId = trackId || pendingTrackId || 'bgm_hub';
+    const tracks = (FW.CFG && FW.CFG.BGM_TRACKS) || {};
+    const def = tracks[pendingTrackId];
+    if (!def) return;
+    if (!ctx || !bgmGain) return;
+    if (activeTrackId === def.id && (bgmState === 'playing' || bgmState === 'paused')) return;
+
+    if (bgmCache.has(def.id)) {
+      const cached = bgmCache.get(def.id);
+      if (cached) {
+        startBgmBuffer(cached, def.id);
+      } else {
+        stopBgmSource();
+        activeTrackId = def.id;
+        bgmState = 'fallback';
+      }
+      return;
+    }
+
+    if (typeof fetch !== 'function') {
+      bgmCache.set(def.id, null);
+      activeTrackId = def.id;
+      bgmState = 'fallback';
+      return;
+    }
+
+    bgmState = 'loading';
+    const targetId = def.id;
+    fetch(def.url)
+      .then((res) => {
+        if (!res || !res.ok) throw new Error('missing_bgm');
+        const ct = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
+        if (ct.includes('text/html')) throw new Error('html_fallback');
+        return res.arrayBuffer();
+      })
+      .then((ab) => {
+        if (!ctx) throw new Error('no_ctx');
+        return ctx.decodeAudioData(ab);
+      })
+      .then((decoded) => {
+        bgmCache.set(targetId, decoded);
+        if (pendingTrackId === targetId) {
+          startBgmBuffer(decoded, targetId);
+        }
+      })
+      .catch(() => {
+        bgmCache.set(targetId, null);
+        if (pendingTrackId === targetId) {
+          stopBgmSource();
+          activeTrackId = targetId;
+          bgmState = 'fallback';
+        }
+      });
+  }
+
+  function bindVisibilityPause() {
+    if (visListenerBound || typeof document === 'undefined') return;
+    visListenerBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx) return;
+      if (document.hidden) {
+        if (ctx.state === 'running') ctx.suspend().catch(() => {});
+        if (bgmState === 'playing') bgmState = 'paused';
+      } else {
+        if (ctx.state === 'suspended' && !muted) ctx.resume().catch(() => {});
+        if (bgmState === 'paused') bgmState = bgmSource ? 'playing' : 'idle';
+      }
+    });
+  }
+
   function unlock() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+    bindVisibilityPause();
+    if (ctx) {
+      if (ctx.state === 'suspended' && !(typeof document !== 'undefined' && document.hidden)) {
+        ctx.resume().catch(() => {});
+      }
+      if (pendingTrackId && (!activeTrackId || activeTrackId !== pendingTrackId)) {
+        loadAndPlayBgm(pendingTrackId);
+      }
+      return;
+    }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = 0.32 * volume;
+      master.gain.value = muted ? 0 : 0.32 * volume;
       master.connect(ctx.destination);
+      bgmGain = ctx.createGain();
+      bgmGain.gain.value = 0.55;
+      bgmGain.connect(master);
       // 1 秒伪随机缓冲，循环复用当作噪声源
       const len = Math.floor(ctx.sampleRate);
       noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      if (pendingTrackId) loadAndPlayBgm(pendingTrackId);
     } catch (e) { ctx = null; }
   }
 
@@ -103,6 +222,33 @@
                noise({ freq:600, to:120, dur:0.9, gain:0.08 }); },
   };
 
+  function setBgmTrack(trackId) {
+    pendingTrackId = trackId || 'bgm_hub';
+    if (ctx) loadAndPlayBgm(pendingTrackId);
+  }
+
+  function syncScene(state) {
+    state = state || {};
+    let nextId = 'bgm_hub';
+    if (state.over || state.modal === 'over') {
+      nextId = 'bgm_settle';
+    } else if (state.modal === 'assemble' || state.modal === 'shop' || state.tab === 'assemble' || state.tab === 'shop') {
+      nextId = 'bgm_assemble';
+    } else if (state.started && !state.modal) {
+      nextId = 'bgm_combat';
+    }
+    setBgmTrack(nextId);
+  }
+
+  function bgmStatus() {
+    return {
+      activeId: activeTrackId || pendingTrackId,
+      state: bgmState,
+      fallback: bgmState === 'fallback' || bgmState === 'idle',
+      cachedCount: bgmCache.size,
+    };
+  }
+
   FW.Audio = {
     unlock,
     play(name, opts) { if (!ctx) return; const f = P[name]; if (f) { try { f(opts); } catch (e) {} } },
@@ -111,5 +257,8 @@
     setMuted(v) { muted = !!v; if (master) master.gain.value = muted ? 0 : 0.32 * volume; },
     get muted() { return muted; },
     get available() { return !!ctx; },
+    setBgmTrack,
+    syncScene,
+    bgmStatus,
   };
 })();

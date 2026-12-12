@@ -13,6 +13,7 @@ import {
   Search,
   Eraser,
   ArrowDownToLine,
+  GitBranch,
 } from 'lucide-react';
 import {
   AospButton,
@@ -25,6 +26,7 @@ import {
   AospTabs,
   useAospTheme,
 } from '../aosp';
+import { CombatFlowCanvas } from './CombatFlowCanvas';
 
 /* AOSP17 ColorProviderUtil.getLight/DarkThreeColorPreview：c0==c1（前两项同源），
    c2/c3 由同一 HCT 种子派生。fallback 也必须走真源，不得写死自造色值。 */
@@ -44,6 +46,7 @@ function aospPreviewFallback(seed: any, FW: any): [string, string, string, strin
 
 export interface RuleAssemblerProps {
   snapshot: any;
+  embeddedTab?: 'assemble' | 'shop' | 'theme';
 }
 
 type DropHoverTarget = {
@@ -52,8 +55,10 @@ type DropHoverTarget = {
   modIndex?: number;
 };
 
-export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
-  const { sel, tab, game } = snapshot;
+export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot, embeddedTab }) => {
+  const { sel, tab, navSubTab, game } = snapshot;
+  const activeTab = embeddedTab || tab || 'assemble';
+  const assembleMode: 'slots' | 'flow' = navSubTab?.assemble === 'flow' ? 'flow' : 'slots';
   const theme = useAospTheme();
   const FW = (window as any).FW || {};
   const CFG = FW.CFG;
@@ -248,24 +253,47 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
 
   return (
     <div>
-      <div className="mb-4">
-        <AospTabs
-          value={tab}
-          onChange={(v) => UI.setTab(v)}
-          items={[
-            { id: 'assemble', label: '多块语法编排', icon: <Layers size={14} /> },
-            {
-              id: 'shop',
-              label: '星尘补给站',
-              badge: `${game.crystals || 0}`,
-              icon: <ShoppingBag size={14} />,
-            },
-            { id: 'theme', label: '主题快调', icon: <Palette size={14} /> },
-          ]}
-        />
-      </div>
+      {!embeddedTab && (
+        <div className="mb-4">
+          <AospTabs
+            value={activeTab}
+            onChange={(v) => UI.setTab(v)}
+            items={[
+              { id: 'assemble', label: '多块语法编排', icon: <Layers size={14} /> },
+              {
+                id: 'shop',
+                label: '星尘补给站',
+                badge: `${game.crystals || 0}`,
+                icon: <ShoppingBag size={14} />,
+              },
+              { id: 'theme', label: '主题快调', icon: <Palette size={14} /> },
+            ]}
+          />
+        </div>
+      )}
 
-      {tab === 'assemble' && curFrame && (
+      {activeTab === 'assemble' && curFrame && (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <AospTabs
+              value={assembleMode}
+              onChange={(v) => UI.setSubTab?.('assemble', v)}
+              items={[
+                { id: 'slots', label: '经典槽位', icon: <Layers size={14} /> },
+                { id: 'flow', label: '因果织机图', icon: <GitBranch size={14} /> },
+              ]}
+            />
+            <span className="font-insignia text-[11px] tabular-nums" style={{ color: 'var(--md-sys-color-primary)' }}>
+              并行运转 {frames.length} / {game.maxFrames || CFG.MAX_FRAMES} 框
+            </span>
+          </div>
+
+          {assembleMode === 'flow' ? (
+            <CombatFlowCanvas
+              snapshot={snapshot}
+              onSwitchToSlots={() => UI.setSubTab?.('assemble', 'slots')}
+            />
+          ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left: Programmable Multi-Slot Rule Frames */}
           <div className="lg:col-span-6 flex flex-col gap-3">
@@ -801,9 +829,11 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
             </AospCard>
           </div>
         </div>
+          )}
+        </div>
       )}
 
-      {tab === 'shop' && (
+      {activeTab === 'shop' && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3 text-[13px]">
@@ -907,7 +937,7 @@ export const RuleAssembler: React.FC<RuleAssemblerProps> = ({ snapshot }) => {
         </div>
       )}
 
-      {tab === 'theme' && Theme && (
+      {activeTab === 'theme' && Theme && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <AospCard variant="filled" className="p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">

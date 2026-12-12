@@ -1008,6 +1008,278 @@
     },
   ];
 
+  /* =====================================================================
+     第 12 轮统一架构真源（D 层二创设定 · 字体矩阵 / 7 项导航 / 双流程图 / 幕间 / 碑铭 / BGM）
+     ===================================================================== */
+  const FONT_AXIS_PRESETS = {
+    hub:    { id:'hub',    cls:'fv-hub',    label:'主枢 · 朗润', wght:520, wdth:102, rond:60 },
+    combat: { id:'combat', cls:'fv-combat', label:'巡航 · 锐利', wght:620, wdth:96,  rond:25 },
+    codex:  { id:'codex',  cls:'fv-codex',  label:'典籍 · 温文', wght:440, wdth:100, rond:40 },
+    verse:  { id:'verse',  cls:'fv-verse',  label:'诗律 · 舒展', wght:580, wdth:98,  rond:70 },
+    settle: { id:'settle', cls:'fv-settle', label:'碑铭 · 凝重', wght:680, wdth:94,  rond:15 },
+    mono:   { id:'mono',   cls:'fv-mono',   label:'遥测 · 精密', wght:500, wdth:92,  rond:0  },
+  };
+
+  const FONT_ROLES = {
+    body:     { id:'body',     cls:'font-body-role', label:'正文叙事 · 霞鹜文楷 / 系统栈', preset:'codex' },
+    display:  { id:'display',  cls:'font-display',   label:'诗碑标题 · 屏显臻宋 / 系统宋', preset:'verse' },
+    insignia: { id:'insignia', cls:'font-insignia',  label:'舰徽序号 · Google Sans Code',  preset:'combat' },
+    stele:    { id:'stele',    cls:'font-stele',     label:'碑铭勒石 · 凝重刻字轴',      preset:'settle' },
+    archive:  { id:'archive',  cls:'font-archive',   label:'断简手记 · 楷韵笺注',        preset:'hub' },
+  };
+
+  const NAV_MODEL = [
+    { id:'hub',      label:'锚礁', short:'锚礁', fullLabel:'领航锚礁 · 启航与快速上手', preset:'hub',    split:true,  inGame:false },
+    { id:'campaign', label:'星路', short:'星路', fullLabel:'闯关星章 · 星路拓印图',     preset:'hub',    split:true,  inGame:true  },
+    { id:'assemble', label:'织律', short:'织律', fullLabel:'多块语法编排 · 因果织机',   preset:'verse',  split:true,  inGame:true  },
+    { id:'shop',     label:'行商', short:'行商', fullLabel:'星尘行商 · 补给与谐振',     preset:'combat', split:true,  inGame:true  },
+    { id:'codex',    label:'断简', short:'断简', fullLabel:'设定集 · 万象断简与解密',   preset:'codex',  split:true,  inGame:true  },
+    { id:'meta',     label:'烙印', short:'烙印', fullLabel:'长期养成 · 星徽与悬赏',     preset:'hub',    split:true,  inGame:true  },
+    { id:'theme',    label:'星象', short:'星象', fullLabel:'动态取色 · 字体与航律设置', preset:'mono',   split:true,  inGame:true  },
+  ];
+
+  const NAV_ALIASES = {
+    quickstart: 'hub',
+    start: 'hub',
+    quests: 'meta',
+    puzzle: 'codex',
+  };
+
+  const SPLIT_SCENES = {
+    railMinWidthDp: 600,
+    minWidthDp: 840,
+    gridTemplate: 'minmax(280px, 38%) 1fr',
+    scenes: ['hub', 'campaign', 'assemble', 'shop', 'codex', 'meta', 'theme'],
+  };
+
+  const COMBAT_FLOW_KINDS = {
+    trigger:   { id:'trigger',   label:'触发器',   portIn:0, portOut:1, color:'#7FE3F5' },
+    gateway:   { id:'gateway',   label:'逻辑门',   portIn:1, portOut:2, color:'#C9A7FF' },
+    modifier:  { id:'modifier',  label:'成语算子', portIn:1, portOut:1, color:'#FFD678' },
+    verse:     { id:'verse',     label:'诗律输出', portIn:1, portOut:1, color:'#FF9A62' },
+    loop_edge: { id:'loop_edge', label:'连段回环', portIn:1, portOut:1, color:'#66DFB8', cyclic:true },
+  };
+
+  const COMBAT_FLOW_TEMPLATES = [
+    {
+      id: 'tpl_superconduct',
+      name: '霜雷超导织网',
+      desc: '定时起手经印记门分叉，主线走成语破甲霜律，备用线接续紫电二段触发超导。',
+      cyclic: true,
+      maxHops: 8,
+      nodes: [
+        { id:'n_cond',   kind:'trigger',   role:'entry',   partKind:'cond',   partId:'timer',       label:'每隔片刻',       x:60,  y:150 },
+        { id:'n_gate',   kind:'gateway',   role:'gateway', partKind:'branch', partId:'if_elem',     label:'若带印记则引爆', x:260, y:150 },
+        { id:'n_mod',    kind:'modifier',  role:'step',    partKind:'mod',    partId:'idiom_flash', label:'电光石火',       x:470, y:80  },
+        { id:'n_main',   kind:'verse',     role:'step',    partKind:'effect', partId:'verse_frost', label:'寒星落九天',     x:670, y:80  },
+        { id:'n_alt',    kind:'verse',     role:'step',    partKind:'effect', partId:'verse_volt',  label:'九霄紫电生',     x:470, y:230 },
+        { id:'n_loop',   kind:'loop_edge', role:'exit',    partKind:'count',  partId:'count', n:2,   label:'连段 ×2 归环',   x:870, y:150 },
+      ],
+      edges: [
+        { id:'e1', from:'n_cond', fromPort:'out',  to:'n_gate', toPort:'in', label:'触发脉冲' },
+        { id:'e2', from:'n_gate', fromPort:'then', to:'n_mod',  toPort:'in', label:'有印记' },
+        { id:'e3', from:'n_gate', fromPort:'else', to:'n_alt',  toPort:'in', label:'无印记先电' },
+        { id:'e4', from:'n_mod',  fromPort:'out',  to:'n_main', toPort:'in', label:'附雷加速' },
+        { id:'e5', from:'n_main', fromPort:'out',  to:'n_loop', toPort:'in', label:'主效收束' },
+        { id:'e6', from:'n_alt',  fromPort:'out',  to:'n_loop', toPort:'in', label:'副效收束' },
+        { id:'e7', from:'n_loop', fromPort:'out',  to:'n_cond', toPort:'in', label:'回环充能', cyclic:true, maxHops:6 },
+      ],
+    },
+    {
+      id: 'tpl_improv_dual',
+      name: '双律应变破膜阵',
+      desc: '应对第 06 章动态适应膜：光束命中经「双律并行真门」同时喷吐霜剑与赤焰。',
+      cyclic: true,
+      maxHops: 8,
+      nodes: [
+        { id:'n_cond', kind:'trigger',   role:'entry',   partKind:'cond',   partId:'hit',               label:'光束命中',         x:60,  y:150 },
+        { id:'n_gate', kind:'gateway',   role:'gateway', partKind:'branch', partId:'if_chain_alt',      label:'双律并行真门',     x:260, y:150 },
+        { id:'n_mod',  kind:'modifier',  role:'step',    partKind:'mod',    partId:'idiom_improv',      label:'随机应变',         x:470, y:80  },
+        { id:'n_main', kind:'verse',     role:'step',    partKind:'effect', partId:'verse_frost_blade', label:'一剑霜寒破铁城',   x:670, y:80  },
+        { id:'n_alt',  kind:'verse',     role:'step',    partKind:'effect', partId:'verse_flame_march', label:'揽炽焰以长征',     x:470, y:230 },
+        { id:'n_loop', kind:'loop_edge', role:'exit',    partKind:'count',  partId:'count', n:3,         label:'连段 ×3 归环',     x:870, y:150 },
+      ],
+      edges: [
+        { id:'e1', from:'n_cond', fromPort:'out',  to:'n_gate', toPort:'in', label:'命中计数' },
+        { id:'e2', from:'n_gate', fromPort:'then', to:'n_mod',  toPort:'in', label:'主通道' },
+        { id:'e3', from:'n_gate', fromPort:'else', to:'n_alt',  toPort:'in', label:'并行副线' },
+        { id:'e4', from:'n_mod',  fromPort:'out',  to:'n_main', toPort:'in', label:'变招增伤' },
+        { id:'e5', from:'n_main', fromPort:'out',  to:'n_loop', toPort:'in', label:'异色合流' },
+        { id:'e6', from:'n_alt',  fromPort:'out',  to:'n_loop', toPort:'in', label:'异色合流' },
+        { id:'e7', from:'n_loop', fromPort:'out',  to:'n_cond', toPort:'in', label:'归环待发', cyclic:true, maxHops:6 },
+      ],
+    },
+    {
+      id: 'tpl_autopilot_loop',
+      name: '星轨巡航闭环',
+      desc: '高速巡航触发 A16 Autopilot 诗律共振：护主护盾与开普勒弦环互相引动。',
+      cyclic: true,
+      maxHops: 8,
+      nodes: [
+        { id:'n_cond', kind:'trigger',   role:'entry',   partKind:'cond',   partId:'move',                label:'星域巡航',         x:60,  y:150 },
+        { id:'n_gate', kind:'gateway',   role:'gateway', partKind:'branch', partId:'if_else_guard',       label:'若满盾强攻否则护主', x:260, y:150 },
+        { id:'n_mod',  kind:'modifier',  role:'step',    partKind:'mod',    partId:'idiom_stars',         label:'众星捧月',         x:470, y:80  },
+        { id:'n_main', kind:'verse',     role:'step',    partKind:'effect', partId:'verse_kepler_string', label:'开普勒的静默弦',   x:670, y:80  },
+        { id:'n_alt',  kind:'verse',     role:'step',    partKind:'effect', partId:'verse_refract_guard', label:'浪淘尽·折光自守', x:470, y:230 },
+        { id:'n_loop', kind:'loop_edge', role:'exit',    partKind:'count',  partId:'count', n:2,           label:'连段 ×2 归环',     x:870, y:150 },
+      ],
+      edges: [
+        { id:'e1', from:'n_cond', fromPort:'out',  to:'n_gate', toPort:'in', label:'航程累计' },
+        { id:'e2', from:'n_gate', fromPort:'then', to:'n_mod',  toPort:'in', label:'满盾强攻' },
+        { id:'e3', from:'n_gate', fromPort:'else', to:'n_alt',  toPort:'in', label:'低盾护主' },
+        { id:'e4', from:'n_mod',  fromPort:'out',  to:'n_main', toPort:'in', label:'轨道同步' },
+        { id:'e5', from:'n_main', fromPort:'out',  to:'n_loop', toPort:'in', label:'环流聚合' },
+        { id:'e6', from:'n_alt',  fromPort:'out',  to:'n_loop', toPort:'in', label:'护盾回充' },
+        { id:'e7', from:'n_loop', fromPort:'out',  to:'n_cond', toPort:'in', label:'巡航永动', cyclic:true, maxHops:6 },
+      ],
+    },
+  ];
+
+  const CAMPAIGN_FLOW_KINDS = {
+    stage_node: { id:'stage_node', label:'航段节点', color:'#7FE3F5' },
+    interlude:  { id:'interlude',  label:'幕间刻诗', color:'#C9A7FF' },
+    slip:       { id:'slip',       label:'断简碑文', color:'#FFD678' },
+    gateway:    { id:'gateway',    label:'星门门禁', color:'#FF9A62' },
+    settle:     { id:'settle',     label:'归港结算', color:'#66DFB8' },
+  };
+
+  const CAMPAIGN_FLOW_GRAPHS = {
+    vol1_main: {
+      id: 'vol1_main',
+      title: '第一星卷《初航断句 · 封环之内》星路拓扑图',
+      desc: '映射 Vol I 6 章 25 航段、6 枚断简信标与 `clearedStages >= 6` 外缘星门无尽门禁。',
+      nodes: [
+        { id:'s1_n1', kind:'stage_node', role:'entry',   stageId:'stage_1', nodeId:'1-1', label:'1-1 碎砾试航',   x:60,   y:80 },
+        { id:'s1_n2', kind:'stage_node', role:'step',    stageId:'stage_1', nodeId:'1-2', label:'1-2 霜雷初鸣',   x:210,  y:80 },
+        { id:'s1_n3', kind:'stage_node', role:'step',    stageId:'stage_1', nodeId:'1-3', label:'1-3 孤碑遇袭',   x:360,  y:80 },
+        { id:'s1_n4', kind:'stage_node', role:'step',    stageId:'stage_1', nodeId:'1-4', label:'1-4 守望星核',   x:510,  y:80 },
+        { id:'slip_1', kind:'slip',      role:'step',    stageId:'stage_1', label:'断简·02 静默',                x:660,  y:80 },
+
+        { id:'s2_n1', kind:'stage_node', role:'step',    stageId:'stage_2', nodeId:'2-1', label:'2-1 外阵脉冲',   x:60,   y:190 },
+        { id:'s2_n2', kind:'stage_node', role:'step',    stageId:'stage_2', nodeId:'2-2', label:'2-2 唤醒双极台', x:210,  y:190 },
+        { id:'s2_n3', kind:'stage_node', role:'step',    stageId:'stage_2', nodeId:'2-3', label:'2-3 彗迹袭扰',   x:360,  y:190 },
+        { id:'s2_n4', kind:'stage_node', role:'step',    stageId:'stage_2', nodeId:'2-4', label:'2-4 沉钟守印',   x:510,  y:190 },
+        { id:'slip_2', kind:'slip',      role:'step',    stageId:'stage_2', label:'断简·03 冻湖',                x:660,  y:190 },
+
+        { id:'s3_n1', kind:'stage_node', role:'step',    stageId:'stage_3', nodeId:'3-1', label:'3-1 冻湖试探',   x:60,   y:300 },
+        { id:'s3_n2', kind:'stage_node', role:'step',    stageId:'stage_3', nodeId:'3-2', label:'3-2 五行圣柱阵', x:210,  y:300 },
+        { id:'s3_n3', kind:'stage_node', role:'step',    stageId:'stage_3', nodeId:'3-3', label:'3-3 律柱护航战', x:360,  y:300 },
+        { id:'s3_n4', kind:'stage_node', role:'step',    stageId:'stage_3', nodeId:'3-4', label:'3-4 冰雷双生核', x:510,  y:300 },
+        { id:'slip_3', kind:'slip',      role:'step',    stageId:'stage_3', label:'断简·04 裂隙',                x:660,  y:300 },
+
+        { id:'s4_n1', kind:'stage_node', role:'step',    stageId:'stage_4', nodeId:'4-1', label:'4-1 裂隙外廊',   x:60,   y:410 },
+        { id:'s4_n2', kind:'stage_node', role:'step',    stageId:'stage_4', nodeId:'4-2', label:'4-2 烛龙七号',   x:210,  y:410 },
+        { id:'s4_n3', kind:'stage_node', role:'step',    stageId:'stage_4', nodeId:'4-3', label:'4-3 热浪廊道',   x:360,  y:410 },
+        { id:'s4_n4', kind:'stage_node', role:'step',    stageId:'stage_4', nodeId:'4-4', label:'4-4 裂隙焚核',   x:510,  y:410 },
+        { id:'slip_4', kind:'slip',      role:'step',    stageId:'stage_4', label:'断简·05 日冕',                x:660,  y:410 },
+
+        { id:'s5_n1', kind:'stage_node', role:'step',    stageId:'stage_5', nodeId:'5-1', label:'5-1 长阶肃清',   x:60,   y:520 },
+        { id:'s5_n2', kind:'stage_node', role:'step',    stageId:'stage_5', nodeId:'5-2', label:'5-2 典律试炼',   x:210,  y:520 },
+        { id:'s5_n3', kind:'stage_node', role:'step',    stageId:'stage_5', nodeId:'5-3', label:'5-3 圣殿夹击',   x:360,  y:520 },
+        { id:'s5_n4', kind:'stage_node', role:'step',    stageId:'stage_5', nodeId:'5-4', label:'5-4 太初典律者', x:510,  y:520 },
+        { id:'slip_5', kind:'slip',      role:'step',    stageId:'stage_5', label:'断简·06 星钥',                x:660,  y:520 },
+
+        { id:'s6_n1', kind:'stage_node', role:'step',    stageId:'stage_6', nodeId:'6-1', label:'6-1 动态适应膜', x:60,   y:630 },
+        { id:'s6_n2', kind:'stage_node', role:'step',    stageId:'stage_6', nodeId:'6-2', label:'6-2 动态双锁柱', x:210,  y:630 },
+        { id:'s6_n3', kind:'stage_node', role:'step',    stageId:'stage_6', nodeId:'6-3', label:'6-3 撞门冲关',   x:360,  y:630 },
+        { id:'s6_n4', kind:'stage_node', role:'step',    stageId:'stage_6', nodeId:'6-4', label:'6-4 零号守门核', x:510,  y:630 },
+        { id:'s6_n5', kind:'stage_node', role:'step',    stageId:'stage_6', nodeId:'6-5', label:'6-5 零号出港礁', x:660,  y:630 },
+
+        { id:'gate_vol1_seal', kind:'gateway', role:'gateway', gate:'clearedStages >= 6', label:'星门门禁 >=6章', x:830, y:560 },
+        { id:'int_break',      kind:'interlude', role:'step',  label:'幕间·撞破封环', x:830, y:430 },
+        { id:'settle_iter',    kind:'settle',    role:'exit',  label:'航志重整归港', x:980, y:630 },
+        { id:'settle_portae',  kind:'settle',    role:'exit',  label:'Portae Patent · 无尽启航', x:980, y:430 },
+
+        { id:'m_anti',   kind:'interlude', role:'exit', motifId:'anti_meter',       label:'悬臂·逆格律扇区', x:1140, y:240 },
+        { id:'m_frag',   kind:'interlude', role:'exit', motifId:'fragmented_verse', label:'悬臂·残卷星海',   x:1140, y:310 },
+        { id:'m_mirror', kind:'interlude', role:'exit', motifId:'mirror_volume',    label:'悬臂·回文镜域',   x:1140, y:380 },
+        { id:'m_echo',   kind:'interlude', role:'exit', motifId:'echo_sector',      label:'悬臂·重韵回廊',   x:1140, y:450 },
+        { id:'m_silent', kind:'interlude', role:'exit', motifId:'silent_zone',      label:'悬臂·无字静默区', x:1140, y:520 },
+        { id:'m_bi',     kind:'interlude', role:'exit', motifId:'bilingual_beacon', label:'悬臂·双语星标域', x:1140, y:590 },
+      ],
+      edges: [
+        { id:'c1', from:'s1_n1', to:'s1_n2' }, { id:'c2', from:'s1_n2', to:'s1_n3' }, { id:'c3', from:'s1_n3', to:'s1_n4' }, { id:'c4', from:'s1_n4', to:'slip_1' }, { id:'c5', from:'slip_1', to:'s2_n1' },
+        { id:'c6', from:'s2_n1', to:'s2_n2' }, { id:'c7', from:'s2_n2', to:'s2_n3' }, { id:'c8', from:'s2_n3', to:'s2_n4' }, { id:'c9', from:'s2_n4', to:'slip_2' }, { id:'c10', from:'slip_2', to:'s3_n1' },
+        { id:'c11', from:'s3_n1', to:'s3_n2' }, { id:'c12', from:'s3_n2', to:'s3_n3' }, { id:'c13', from:'s3_n3', to:'s3_n4' }, { id:'c14', from:'s3_n4', to:'slip_3' }, { id:'c15', from:'slip_3', to:'s4_n1' },
+        { id:'c16', from:'s4_n1', to:'s4_n2' }, { id:'c17', from:'s4_n2', to:'s4_n3' }, { id:'c18', from:'s4_n3', to:'s4_n4' }, { id:'c19', from:'s4_n4', to:'slip_4' }, { id:'c20', from:'slip_4', to:'s5_n1' },
+        { id:'c21', from:'s5_n1', to:'s5_n2' }, { id:'c22', from:'s5_n2', to:'s5_n3' }, { id:'c23', from:'s5_n3', to:'s5_n4' }, { id:'c24', from:'s5_n4', to:'slip_5' }, { id:'c25', from:'slip_5', to:'s6_n1' },
+        { id:'c26', from:'s6_n1', to:'s6_n2' }, { id:'c27', from:'s6_n2', to:'s6_n3' }, { id:'c28', from:'s6_n3', to:'s6_n4' }, { id:'c29', from:'s6_n4', to:'s6_n5' }, { id:'c30', from:'s6_n5', to:'gate_vol1_seal' },
+        { id:'g_pass', from:'gate_vol1_seal', to:'int_break', label:'clearedStages >= 6' },
+        { id:'g_hold', from:'gate_vol1_seal', to:'settle_iter', label:'尚未破环 · 回港再战' },
+        { id:'g_win',  from:'int_break', to:'settle_portae', label:'黄旗降落' },
+        { id:'v1', from:'settle_portae', to:'m_anti' },
+        { id:'v2', from:'settle_portae', to:'m_frag' },
+        { id:'v3', from:'settle_portae', to:'m_mirror' },
+        { id:'v4', from:'settle_portae', to:'m_echo' },
+        { id:'v5', from:'settle_portae', to:'m_silent' },
+        { id:'v6', from:'settle_portae', to:'m_bi' },
+      ],
+    },
+  };
+
+  /* 5 组轻量非阻塞幕间短刻（D 层二创设定） */
+  const INTERLUDES = {
+    phase_flow: [
+      { id:'il_flow_1', title:'星域相变 · 凝转流', latin:'CALIBRATIO FLUIDA', verse:'冻律初融雪作川，护盾生潮渐回暖。', tone:'flowing' },
+      { id:'il_flow_2', title:'相态平衡 · 流转态', latin:'AEQUILIBRIUM', verse:'不疾不徐恰中道，五行流转自成章。', tone:'flowing' },
+    ],
+    phase_blaze: [
+      { id:'il_blaze_1', title:'星域相变 · 炽燃态', latin:'EXARSIO CORONAE', verse:'炽焰盈舱照夜行，律锋倍涨勿留停。', tone:'blazing' },
+      { id:'il_blaze_2', title:'高温过载 · 日冕弧', latin:'IGNIS VIVUS', verse:'以身作炬裂寒渊，一往无前不回头。', tone:'blazing' },
+    ],
+    residue_echo: [
+      { id:'il_res_1', title:'余波微域 · 霜烬留痕', latin:'ECHO RESIDUA', verse:'一击既落余韵存，残域五息锁星尘。', tone:'residue' },
+      { id:'il_res_2', title:'同素湮灭 · 逆极光', latin:'ANNIHILATIO', verse:'正负相倾万籁寂，余波返照诸框明。', tone:'residue' },
+    ],
+    inert_shatter: [
+      { id:'il_inert_1', title:'破惰引爆 · 碎阀之刻', latin:'VALVULA FRACTA', verse:'太曜穿云裂死寂，惰壳崩散化金星。', tone:'shatter' },
+    ],
+    chapter_gate: [
+      { id:'il_gate_1', title:'航章前奏 · 执律出港', latin:'EX FRAGMENTIS LEX', verse:'断简缀成千古律，孤舟今夜向星门。', tone:'gate' },
+      { id:'il_gate_2', title:'星门既开 · 悬臂在望', latin:'PORTAE PATENT', verse:'久困藩篱一朝破，前方万里皆新章。', tone:'gate' },
+    ],
+  };
+
+  /* 4 类战局结算勒石碑铭 */
+  const SETTLEMENT_STELES = {
+    portae_patent: {
+      id: 'portae_patent',
+      latin: 'PORTAE PATENT',
+      title: '破关勒铭 · 星门已开',
+      verse: '一苇冲开静默环，前方悬臂无定轨。',
+      accentRole: 'primary',
+    },
+    iter_perpetuum: {
+      id: 'iter_perpetuum',
+      latin: 'ITER PERPETUUM',
+      title: '航志增刻 · 永续新录',
+      verse: '星辰不计旧里程，唯余高分刻石碑。',
+      accentRole: 'primary',
+    },
+    ultra_limen: {
+      id: 'ultra_limen',
+      latin: 'ULTRA LIMEN',
+      title: '孤舟远征 · 悬臂之外',
+      verse: '独行长夜风涛里，虽千万敌亦往矣。',
+      accentRole: 'tertiary',
+    },
+    ex_fragmentis: {
+      id: 'ex_fragmentis',
+      latin: 'EX FRAGMENTIS',
+      title: '残简回收 · 蓄势再起',
+      verse: '断简残篇皆火种，归港重编待明朝。',
+      accentRole: 'tertiary',
+    },
+  };
+
+  /* 4 轨场景 BGM 注册表（未附成品音频文件，缺失时静默降级） */
+  const BGM_TRACKS = {
+    bgm_hub:      { id:'bgm_hub',      name:'航港静候 · Ad Portum',      scene:'hub',      url:'audio/bgm_hub.ogg',      tempo:68,  note:'主枢锚礁静谧弦声' },
+    bgm_assemble: { id:'bgm_assemble', name:'织律幽思 · Textura Legis',  scene:'assemble', url:'audio/bgm_assemble.ogg', tempo:84,  note:'规则编排脉冲协奏' },
+    bgm_combat:   { id:'bgm_combat',   name:'星墟巡航 · Cursus Stellatus', scene:'combat',   url:'audio/bgm_combat.ogg',   tempo:118, note:'高能星海巡航节拍' },
+    bgm_settle:   { id:'bgm_settle',   name:'刻碑归港 · Stela Finis',    scene:'settle',   url:'audio/bgm_settle.ogg',   tempo:60,  note:'航志结算定音长鸣' },
+  };
+
   /* 平衡数值集中区 */
   const BALANCE = {
     enemyCap: 155,
@@ -1068,6 +1340,9 @@
     TIERS, ELEMENTS, REACTIONS, ELEM_PHASES, ELEM_POLARITIES, RESIDUE_SPECS, INERT_SPEC,
     CONDS, BRANCHES, MODS, EFFECTS, VERSE_FORMS, VOL2_MOTIFS, BIOMES, ENEMIES, FAMILIES, ITEMS, VOLUMES, STAGES, BALANCE,
     PCT_UPGRADES, PCT_DUAL_PACKS, QUICK_PRESETS,
+    FONT_AXIS_PRESETS, FONT_ROLES, NAV_MODEL, NAV_ALIASES, SPLIT_SCENES,
+    COMBAT_FLOW_KINDS, COMBAT_FLOW_TEMPLATES, CAMPAIGN_FLOW_KINDS, CAMPAIGN_FLOW_GRAPHS,
+    INTERLUDES, SETTLEMENT_STELES, BGM_TRACKS,
     MAX_TIER: TIERS.length - 1,
     COUNT_BASES: [1, 2, 3, 4, 5, 6],
 
