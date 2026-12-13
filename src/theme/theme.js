@@ -254,7 +254,7 @@
       const el = e.target.closest(RIPPLE_SEL);
       if (!el || el.disabled) return;
 
-      if (FW.Ripple) FW.Ripple.spawn(el, e.clientX, e.clientY);
+      if (FW.Ripple) FW.Ripple.spawn(el, e.clientX, e.clientY, e.pointerId);
     }, { passive:true });
   }
 
