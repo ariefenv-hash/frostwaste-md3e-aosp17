@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import vm from 'node:vm';
 import esbuild from 'esbuild';
@@ -240,7 +241,12 @@ for (const lbl of documentedLabels) {
   // 文档按轮次叙述，不再逐字复述每个 label；字面耦合会让改标题即 CI 红
 }
 
-const srcFiles = walk(rel('src'));
+/* 实验田 drop-in 是外部同源包（按自身闸门 + sha256 基线管理），
+   本仓的文案/风格闸门只作用于自有实现层。 */
+const DROPIN = path.join('src', 'drop-in');
+const isOwn = f => !f.includes(DROPIN + path.sep) && !f.includes('/' + 'drop-in' + '/');
+const allSrcFiles = walk(rel('src'));
+const srcFiles = allSrcFiles.filter(isOwn);
 for (const f of srcFiles) {
   const txt = fs.readFileSync(f, 'utf8');
   assert.equal(/牵引核心/.test(txt), false, `Removed stale item name 牵引核心 found in ${f}`);
@@ -253,7 +259,7 @@ assert.equal(/周天齐射/.test(notes), false, 'Stale verse name 周天齐射 m
 assert.equal(/周天齐射/.test(readme), false, 'Stale verse name 周天齐射 must not appear in README.md');
 
 console.log('3) Checking AOSP17 quality gates across src/...');
-const uiFiles = walk(rel('src'), ['.ts', '.tsx', '.css']);
+const uiFiles = walk(rel('src'), ['.ts', '.tsx', '.css']).filter(isOwn);
 for (const f of uiFiles) {
   const raw = fs.readFileSync(f, 'utf8');
   const code = stripComments(raw);
@@ -272,14 +278,42 @@ const switchCode = stripComments(read('src/aosp/components/AospSwitch.tsx'));
 assert.equal(/16dp/.test(switchCode), false, 'AospSwitch.tsx implementation must not enable 16dp variant');
 
 console.log('4) Validating all .js and .ts/.tsx files...');
-const jsFiles = walk(rel('src'), ['.js']);
+const jsFiles = walk(rel('src'), ['.js']).filter(isOwn);
 for (const f of jsFiles) {
   execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
 }
-const tsFiles = walk(rel('src'), ['.ts', '.tsx']);
+const tsFiles = allSrcFiles.filter(f => /\.(ts|tsx)$/.test(f));
 for (const f of tsFiles) {
   const loader = f.endsWith('.tsx') ? 'tsx' : 'ts';
   esbuild.transformSync(fs.readFileSync(f, 'utf8'), { loader, jsx: 'automatic' });
 }
 
-console.log(`ALL CHECKS PASSED! (${jsFiles.length} .js, ${tsFiles.length} .ts/.tsx, ${CFG.STAGES.length} chapters / ${totalNodes} nodes)`);
+console.log('5) Checking Round 17 drop-in convergence, autosave and emblem strip...');
+const dropinFiles = walk(rel('src/drop-in'));
+const baseline = JSON.parse(read('scripts/dropin-baseline.json'));
+assert.equal(dropinFiles.length, Object.keys(baseline).length,
+  `drop-in file count must match md3e-try baseline (${Object.keys(baseline).length})`);
+for (const f of dropinFiles) {
+  const key = path.relative(rel('src/drop-in'), f).split(path.sep).join('/');
+  assert.ok(baseline[key], `Unlisted drop-in file: ${key}`);
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+  assert.equal(sha, baseline[key], `drop-in drift vs md3e-try baseline: ${key}`);
+}
+for (const shell of ['AospSwitch', 'AospSlider', 'AospLoadingIndicator']) {
+  const code = read(`src/aosp/components/${shell}.tsx`);
+  assert.match(code, /from '\.\.\/\.\.\/drop-in\/components\//, `${shell} must forward to drop-in`);
+}
+const bridge = read('src/aosp/tokens/dropinBridge.ts');
+assert.match(bridge, /--md-sys-color-primary/, 'drop-in bridge must read local MD3 tokens');
+const about = read('src/components/SettingsModal.tsx');
+assert.equal(/AospLoadingIndicator/.test(about), false, 'Emblem showcase must not carry a loading indicator');
+assert.equal(/变形加载器/.test(about), false, 'Emblem showcase copy must not claim a loading indicator');
+const gameSrc = read('src/core/game.js');
+for (const anchor of ['checkpointScore', 'hasActiveSave', 'bindLifecycleSave',
+                      'visibilitychange', 'pagehide', 'beforeunload',
+                      'active: true', 'runStartBest', '已自动续玩', 'saveAcc >= 2']) {
+  assert.ok(gameSrc.includes(anchor), `Autosave anchor missing in game.js: ${anchor}`);
+}
+assert.equal(/saveAcc >= 5/.test(gameSrc), false, 'Stale 5s autosave cadence');
+
+console.log(`ALL CHECKS PASSED! (${jsFiles.length} .js, ${tsFiles.length} .ts/.tsx, ${dropinFiles.length} drop-in files, ${CFG.STAGES.length} chapters / ${totalNodes} nodes)`);

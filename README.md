@@ -185,3 +185,31 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
   - **P2 双流程图闭环**：纯 React + `<svg>` 实现 `CombatFlowCanvas.tsx`（与 `game.frames` 双向同步 + `[经典槽位 | 因果织机图]` 切换）与 `CampaignFlowMap.tsx`（Vol I 25 航段 + `clearedStages >= 6` 门禁 + Vol II 母题），由 `scripts/verify-flow-graph.mjs` 执行拓扑闭合校验。
   - **P3 幕间短刻、碑铭与 BGM 通道**：新增非阻塞 `InterludeOverlay.tsx`（5 组 18s 冷却短刻）、结算 4 类 `SETTLEMENT_STELES` 碑铭与 `audio.js` 独立 `bgmGain` 音轨层（`.ogg` 文件当前标注 **`待素材`**，缺失时静默降级）；新增 `docs/设定汇总.md`、`docs/项目简介.md`、`docs/BGM-SOURCES.md`。`src/aosp/` 23 文件零改动；**未推送任何线上仓库**。
 
+
+---
+
+## 第 17 轮 · 实验田收敛 / 彩蛋加载圈移除 / 进行中自动存档
+
+用户反馈三点：把实验田组件贯彻到本仓；历代彩蛋徽章下方多出一个加载圈；无尽模式拿高分后被误删浏览器后台，重开时「本次不算数」。
+
+### 1. 贯彻实验田（消除双实现）
+
+- 整目录复制 `md3e-try/drop-in` 第 43 轮自包含包 **44 文件**到 `src/drop-in/`，与 sandtrix-vite / 墨影玄刃同一真源（`dynamicColor.ts` sha256 `656c9557…`）。
+- 新增 `src/aosp/tokens/dropinBridge.ts`：把本仓 `--md-sys-color-*` 角色摊成实验田组件的 `M3ThemeTokens`，并生成同一套 framework 涟漪参数。本仓 `theme/dynamic-color.js` + `hct.js` 仍负责 AOSP17 真源取色，**不重新实现色彩算法**。
+- 三个有同源等价实现的组件改为**转发壳**，导出名与 props 不变，调用点零改动：
+  `AospSwitch` → `AospExpressiveSwitch`、`AospSlider` → `AospExpressiveSlider`、`AospLoadingIndicator` → `M3LoadingIndicator`。
+  其余 10 个 AOSP 组件（Button / ButtonGroup / Card / Dialog / Tabs / Snackbar / WavyProgress / FloatingToolbar / ColorOptionTile / StretchList）在实验田包内无等价实现，按 AOSP17 真源原样保留。
+- 闸门：`scripts/dropin-baseline.json` 记录 44 文件 sha256，`npm run check` 第 5 段逐文件比对，任何本地漂移即红；`npm run check:dropin` 跑包内零依赖自检。质量闸门（禁用过冲 / 渐变 / 近似空壳）限定为**本仓自有实现层**，外部同源包按自身闸门 + 哈希基线管理。
+
+### 2. 彩蛋溯源区去掉加载圈
+
+`SettingsModal.tsx` 的「Android 14–17 宇宙彩蛋」卡里删掉 `<AospLoadingIndicator size={40} />`，文案不再宣称「变形加载器」；A17 舷窗主视觉与 A14–A16 历代徽章、胶囊飞船照旧。
+
+### 3. 进行中自动存档与自动续玩
+
+- `G.save()` 现在写 `active / savedAt / score / best / runStartBest`，并调用 `checkpointScore()`：把当前分数**幂等**写进 `frostwaste.best.v1` 与 `Meta.state.bestScore`。不提前发放星徽、不累加 `totalRuns`，避免与 `gameOver()` 正式结算双计；`G.newBest` 改以 `runStartBest` 判定，新纪录提示不失真。
+- 落盘周期 5s → **2s**；补 `visibilitychange(hidden)` / `pagehide` / `beforeunload` 三个同步 flush 钩子（移动端杀后台常不给 beforeunload，hidden 先到）。
+- `G.init()` 检测有效进行中存档即**自动 `resumeSave()` 直接进入对局**，不再要求手点「继续上一局航程」；损坏档 try/catch 兜底回启航页并清档。主动新开一局路径保留。
+- 验证：Playwright `scripts/verify-r17.cjs` **20 断言全绿**，含「未结算即写入最高分」「hidden/pagehide 强制落盘」「关闭页面后新会话直接进入无尽对局且航时延续」「最高分仍被记录」「仍可主动新开一局」。回归：主题引擎 14 项、两档视口、战斗 60fps 均全绿。
+
+**如实留口**：收敛后 JS bundle 908KB → 993KB（gzip 294KB → 322KB）、CSS 31.5KB → 55.6KB，是引入实验田三个组件与 Tailwind 扫描包内类名的代价；上一轮评估的拆包建议优先级相应更高。`AospSwitch` 的 `id`、`AospSlider` 的 `showValueBubble` / `disabled`、`AospLoadingIndicator` 的 `className` 在转发壳里做了等价映射或忽略，现有调用点未使用这些可选位。

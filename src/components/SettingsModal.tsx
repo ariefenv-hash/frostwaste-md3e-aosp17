@@ -24,7 +24,6 @@ import {
   AospCard,
   AospColorOptionTile,
   AospDialog,
-  AospLoadingIndicator,
   AospSlider,
   AospSwitch,
   AospTabs,
@@ -787,10 +786,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                 <SpacecraftIcon size={34} />
               </span>
             </div>
-            <AospLoadingIndicator size={40} />
             <div className="text-[13px] font-semibold">Android 14–17 宇宙彩蛋 & M3 Expressive</div>
             <div className="text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-              A17 原生舷窗主视觉 · A14–A16 历代徽章 · 胶囊飞船 · 变形加载器
+              A17 原生舷窗主视觉 · A14–A16 历代徽章 · 胶囊飞船
             </div>
           </AospCard>
 

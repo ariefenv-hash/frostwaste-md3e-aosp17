@@ -527,3 +527,13 @@ A17 patch + 34px PlatLogo）。现改为：
 
 - **推送状态更正（整合时补记）**：上述「未推送任何线上仓库」是出包时状态；本轮已随 `main` / `gh-pages` 推送上线并部署 Pages。第 10 / 11 / 12 轮各自的「未推送声明」均为当时结论，历史正文原样保留，不静默改写。
 
+
+---
+
+## 第 17 轮 · 实验田收敛与进行中存档
+
+**实验田收敛**：`src/drop-in/` = `md3e-try/drop-in` 第 43 轮 44 文件整目录复制（sha256 基线 `scripts/dropin-baseline.json`）；`src/aosp/tokens/dropinBridge.ts` 只做 `--md-sys-color-*` → `M3ThemeTokens` 映射与涟漪参数生成，不重写取色算法。`AospSwitch` / `AospSlider` / `AospLoadingIndicator` 三文件改为转发壳（导出名与 props 不变），全仓同功能实现只剩 drop-in 一份；其余 10 个 AOSP 组件按 AOSP17 真源保留。`npm run check` 第 3 段质量闸门限定为本仓自有层，第 5 段对外部包做逐文件哈希核验。
+
+**彩蛋溯源**：`SettingsModal.tsx` 删除徽章展示卡内的加载指示器与「变形加载器」宣称文案，历代徽章与舷窗主视觉不变。
+
+**进行中存档**：`game.js` 的 `G.save()` 增加 `checkpointScore()`（幂等写 BEST_KEY 与 Meta.bestScore，`gameOver` 的星徽/场次结算不提前发放），快照加 `active / savedAt / score / best / runStartBest`；周期 5s→2s，补 `visibilitychange(hidden)` / `pagehide` / `beforeunload` 同步落盘；`G.init()` 对有效进行中存档自动 `resumeSave()`，损坏档清档回启航页。`G.newBest` 以 `runStartBest` 判定。验收见 `scripts/verify-r17.cjs`（20 断言）。

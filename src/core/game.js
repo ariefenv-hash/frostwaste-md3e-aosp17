@@ -46,11 +46,50 @@
     try { localStorage.removeItem(CFG.SAVE_KEY); } catch (e) {}
   }
 
+  /* 第 17 轮 · 进行中成绩即时落盘。
+     杀后台 / 切后台时不会走到 gameOver，旧逻辑下本次分数、最高航志分都不算数。
+     这里只做幂等的 max 更新（BEST_KEY 与 Meta.bestScore），不提前发放星徽、
+     不累加 totalRuns，避免与 gameOver 的正式结算双计。 */
+  function checkpointScore() {
+    const sc = CFG.score(G.time || 0, G.kills || 0, G.bossDown || 0);
+    if (sc > (G.best || 0)) { G.best = sc; writeBest(sc); }
+    if (Meta && Meta.state && sc > (Meta.state.bestScore || 0)) {
+      Meta.state.bestScore = sc;
+      Meta.save();
+    }
+    return sc;
+  }
+
+  /** 只有「正在进行」的存档才自动续玩；gameOver 会 clearSave，不会留残档。 */
+  function hasActiveSave() {
+    let s;
+    try { s = JSON.parse(localStorage.getItem(CFG.SAVE_KEY) || 'null'); } catch (e) { return false; }
+    return !!s && (s.v === 1 || s.v === 2 || s.v === 3) && s.active !== false
+      && !!s.inv && !!s.player && typeof s.player === 'object';
+  }
+
+  /** 生命周期钩子：hidden / pagehide / beforeunload 都做一次同步落盘。
+      移动端杀后台常不给 beforeunload，但 visibilitychange(hidden) 会先到。 */
+  function bindLifecycleSave() {
+    const flush = () => {
+      try { if (G.started && !G.over) G.save(); } catch (e) {}
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flush();
+    });
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+  }
+
   G.save = function () {
     if (!G.started || G.over) return;
+    if (FW.saveWriteLock && FW.saveWriteLock.active) return;
+    const score = checkpointScore();
     const p = G.player;
     const snap = {
-      v: 3, time: G.time, rngState: G.rng.state,
+      v: 3, active: true, savedAt: Date.now(), score: score,
+      best: G.best, runStartBest: G.runStartBest || 0,
+      time: G.time, rngState: G.rng.state,
       mode: G.mode, stageId: G.stageId, stageTargetTime: G.stageTargetTime,
       stageBossSpawned: G.stageBossSpawned,
       sectorMotif: G.sectorMotif || null,
@@ -84,7 +123,6 @@
         part:s.part, packParts:s.packParts, sold:!!s.sold,
       })),
     };
-    if (FW.saveWriteLock && FW.saveWriteLock.active) return;
     try { localStorage.setItem(CFG.SAVE_KEY, JSON.stringify(snap)); } catch (e) {}
   };
 
@@ -156,7 +194,9 @@
     if (!G.shop.length) buildShop();
     G.bossAlive = 0; G.rewardPending.length = 0;
     G.lastConversion = ''; G.over = false; G.victory = false; G.newBest = false; G.earnedEmblems = 0;
+    G.runStartBest = Math.max(0, s.runStartBest || 0);
     G.started = true; G.modal = null; G.paused = false;
+    G.saveAcc = 0;
     G.cam.x = G.player.x; G.cam.y = G.player.y;
     if (G.mode === 'campaign' && G.stageId) {
       G.startNode(G.nodeIndex || 0, true);
@@ -164,8 +204,9 @@
       G.curNode = null;
     }
     UI.reset(); UI.renderOverlay(G); UI.hud(G, true);
-    UI.pushLog('续玩成功 · 时间 ' + UI.fmt(G.time) + '，航段状态原样恢复', 'ok');
+    UI.pushLog('已自动续玩 · 时间 ' + UI.fmt(G.time) + '，航段状态原样恢复', 'ok');
     Audio.unlock();
+    G.save();
   };
 
   function resetLists() {
@@ -606,6 +647,7 @@
     G.lastVerseForm = null;
     G.bilingualCritCount = 0;
 
+    G.runStartBest = G.best || 0;
     G.time = 0; G.kills = 0; G.bossDown = 0; G.bossK = 0; G.bossAlive = 0; G.reactions = 0;
     G.nodeIndex = 0; G.curNode = null; G.nodeTime = 0; G.nodeKills = 0; G.nodeReactions = 0; G.editCount = 0;
     G.nodeTransition = null; G.dialogue = null; G.commBar = null;
@@ -1405,7 +1447,7 @@
       G.earnedEmblems = res.earnedEmblems || 0;
     }
     const sc = CFG.score(G.time, G.kills, G.bossDown);
-    G.newBest = sc > G.best;
+    G.newBest = sc > (G.runStartBest || 0);
     if (G.newBest) { G.best = sc; writeBest(sc); }
     clearSave();
     Audio.play(victory ? 'reward' : 'over');
@@ -1512,7 +1554,7 @@
       }
 
       G.saveAcc += dt;
-      if (G.saveAcc >= 5) { G.saveAcc = 0; G.save(); }
+      if (G.saveAcc >= 2) { G.saveAcc = 0; G.save(); }
       const k = 0.14;
       G.cam.x += (G.player.x - G.cam.x) * k;
       G.cam.y += (G.player.y - G.cam.y) * k;
@@ -1530,7 +1572,19 @@
     UI.init(G);
     UI.renderOverlay(G);
     UI.hud(G, true);
+    bindLifecycleSave();
     requestAnimationFrame(ts => { G.lastTs = ts; requestAnimationFrame(loop); });
+    /* 第 17 轮：只要游戏还在进行、存档有效，下次打开直接进入，不要求手点续玩。
+       损坏档自动降级到启航页，绝不让自动续玩把首屏带崩。 */
+    if (hasActiveSave()) {
+      try { G.resumeSave(); }
+      catch (e) {
+        clearSave();
+        G.started = false; G.over = false; G.paused = true; G.modal = 'start';
+        UI.renderOverlay(G); UI.hud(G, true);
+        UI.pushLog('自动续玩失败 · 已回到启航页（旧档已清理）', 'warn');
+      }
+    }
   };
 
   void Effects; void World; void RNG;
