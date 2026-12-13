@@ -215,7 +215,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
                 </span>
                 <span className="font-archive">{dynamicTitle}</span>
                 <span className="font-insignia tabular-nums">
-                  Vol.I {clearedStages}/6 · 星徽 {meta?.emblems ?? 0}
+                  Vol.I {clearedStages}/6 · Vol.II {snapshot.clearedVol2 ?? 0}/6 · 星徽 {meta?.emblems ?? 0}
                 </span>
               </div>
             </div>
@@ -513,7 +513,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
                     { id: 'lore', label: '星墟编年', icon: <BookOpen size={14} /> },
                     { id: 'elements', label: '五行相态' },
                     { id: 'grammar', label: '体式律令' },
-                    { id: 'world', label: '星域十族' },
+                    { id: 'world', label: `星域群族 (${CFG.ENEMIES?.length || 12})` },
                     { id: 'puzzle', label: `秘钥解密 (${solvedPuzzles}/4)`, icon: <KeyRound size={14} /> },
                   ]}
                 />
@@ -604,7 +604,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-[14px] font-semibold">
                         <Music2 size={16} style={{ color: 'var(--md-sys-color-primary)' }} />
-                        <span>四轨场景背景音轨状态</span>
+                        <span>{bgmTracks.length} 轨场景背景音轨状态</span>
                       </div>
                       <span className="font-insignia text-[11px]" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
                         {bgmStatus?.activeId || 'bgm_hub'} ({bgmStatus?.state === 'playing'
@@ -636,7 +636,7 @@ export const NavShell: React.FC<NavShellProps> = ({ snapshot }) => {
                       ))}
                     </div>
                     <div className="text-[11px] font-stele" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                      已内置 4 轨 Ogg Vorbis 场景配乐（FluidSynth + MIT FluidR3Mono 音源渲染），按航行/织律/锚礁/碑铭自动无缝切换；解码异常时自动静默回退，不影响实时合成 SFX。
+                      已内置 {bgmTracks.length} 轨 Ogg Vorbis 场景配乐（FluidSynth + MIT FluidR3Mono 音源渲染），含第一星卷 4 轨与第二星卷慢旅 2 轨（璇玑拾遗 / 止水重韵），按航行/织律/锚礁/碑铭自动无缝切换；解码异常时自动静默回退，不影响实时合成 SFX。
                     </div>
                   </AospCard>
                 </AospStretchList>

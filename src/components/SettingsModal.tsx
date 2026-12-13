@@ -682,7 +682,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               </span>
             </div>
             <div className="text-[11px] font-archive">
-              已配置 4 轨无缝循环 Ogg Vorbis 场景配乐（`public/audio/bgm_*.ogg`），独立于 24 声道合成 SFX 并在解码异常时静默降级。
+              已配置 6 轨无缝循环 Ogg Vorbis 场景配乐（`public/audio/bgm_*.ogg`，含第一星卷 4 轨与第二星卷慢旅 2 轨），独立于 24 声道合成 SFX 并在解码异常时静默降级。
             </div>
           </div>
         </AospCard>

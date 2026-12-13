@@ -43,6 +43,9 @@
       over: !!g.over,
       modal: g.modal || null,
       tab,
+      mode: g.mode || null,
+      stageId: g.stageId || null,
+      sectorMotif: g.sectorMotif || null,
     });
   }
 
@@ -154,6 +157,10 @@
     if (n.type === 'epilogue_ch6') {
       return Math.min(1, (game.nodeTime || 0) / 8);
     }
+    if (n.type === 'explore') {
+      const v = game.vol2;
+      return v ? Math.min(1, (v.prog || 0) / Math.max(1, v.goal || n.exploreGoal || 3)) : 0;
+    }
     if (n.targetKills) {
       return Math.min(1, (game.nodeKills || 0) / n.targetKills);
     }
@@ -197,10 +204,12 @@
       nodeLabel: curNode ? curNode.label : '',
       nodeObjective: curNode ? curNode.objective : '',
       nodeProg: computeNodeProg(game, st),
+      departureReady: !!(game.vol2 && game.vol2.departureReady),
+      vol2ExploreText: (curNode && curNode.type === 'explore' && game.vol2) ? (game.vol2.prog + '/' + game.vol2.goal) : '',
       shipName: (Meta && Meta.state && Meta.state.shipName) || '无名孤舟',
       shipMotto: (Meta && Meta.state && Meta.state.shipMotto) || '',
       dynamicTitle: (Meta && Meta.state && (Meta.state.dynamicTitle || (Meta.computeDynamicTitle && Meta.computeDynamicTitle()))) || '初航见习官',
-      sectorMotif: game.mode === 'endless' && game.sectorMotif && CFG.vol2Motif ? CFG.vol2Motif(game.sectorMotif) : null,
+      sectorMotif: game.sectorMotif && CFG.vol2Motif ? CFG.vol2Motif(game.sectorMotif) : null,
       elemHeat: Math.round(game.elemHeat || 0),
       elemPhase: CFG.resolveElemPhase ? CFG.resolveElemPhase(game.elemHeat || 0, biomeIdx) : null,
       infusedElem: p.infusedShots > 0 ? p.infusedElem : null,
@@ -325,6 +334,7 @@
       muted: !!(Audio && Audio.muted),
       endlessUnlocked: Meta && Meta.isEndlessUnlocked ? Meta.isEndlessUnlocked() : false,
       clearedVol1: Meta && Meta.clearedVol1Count ? Meta.clearedVol1Count() : 0,
+      clearedVol2: Meta && Meta.clearedVol2Count ? Meta.clearedVol2Count() : 0,
       shipName: (Meta && Meta.state && Meta.state.shipName) || '',
       shipMotto: (Meta && Meta.state && Meta.state.shipMotto) || '一苇渡星海',
       dynamicTitle: (Meta && Meta.state && (Meta.state.dynamicTitle || (Meta.computeDynamicTitle && Meta.computeDynamicTitle()))) || '初航见习官',
@@ -529,6 +539,13 @@
       if (!game || !game.nextNode) return;
       if (Audio) Audio.play('ui');
       game.nextNode();
+      notify();
+    },
+    departVol2Node() {
+      const game = FW.Game;
+      if (!game || !game.completeNode) return;
+      if (Audio) Audio.play('ui');
+      game.completeNode();
       notify();
     },
     skipTutorial() {

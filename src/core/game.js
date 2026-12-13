@@ -8,6 +8,7 @@
     mode: 'campaign', stageId: null, stageTargetTime: 0, stageMod: null, stageBossSpawned: false,
     sectorMotif: null, sectorMotifTimer: 0, lastVerseForm: null, bilingualCritCount: 0, elemHeat: 0,
     nodeIndex: 0, curNode: null, nodeTime: 0, nodeKills: 0, nodeReactions: 0, editCount: 0,
+    vol2: null,
     nodeTransition: null,
     tutorialStep: 0, tutorialSkipped: false,
     ch3Order: ['frost', 'volt', 'tide'], ch3Progress: 0, ch3CoreUnlocked: false,
@@ -94,10 +95,17 @@
       stageBossSpawned: G.stageBossSpawned,
       sectorMotif: G.sectorMotif || null,
       sectorMotifTimer: G.sectorMotifTimer || 0,
+      lastVerseForm: G.lastVerseForm || null,
+      bilingualCritCount: G.bilingualCritCount || 0,
       elemHeat: G.elemHeat || 0,
       nodeIndex: G.nodeIndex || 0, nodeTime: G.nodeTime || 0,
       nodeKills: G.nodeKills || 0, nodeReactions: G.nodeReactions || 0,
       editCount: G.editCount || 0,
+      vol2: G.vol2 ? {
+        ...G.vol2,
+        gatheredIds: Array.isArray(G.vol2.gatheredIds) ? G.vol2.gatheredIds.slice() : [],
+        formsUsed: Array.isArray(G.vol2.formsUsed) ? G.vol2.formsUsed.slice() : [],
+      } : null,
       tutorialStep: G.tutorialStep || 0, tutorialSkipped: !!G.tutorialSkipped,
       autopilot: G.autopilot ? { ...G.autopilot } : { active: false, manualDisabled: false, mode: 'combat', phase: 'IDLE' },
       maxFrames: G.maxFrames || CFG.MAX_FRAMES,
@@ -140,6 +148,10 @@
       dashCdr: stageId === 'stage_4' ? 0.20 : 0,
       adaptiveMembrane: stageId === 'stage_6',
       bossInterval: stageId === 'stage_5' ? 55 : Math.max(45, Math.round(st.duration * 0.72)),
+      isVol2: (st.vol || 1) === 2,
+      sectorMotif: st.sectorMotif || null,
+      slowHeatMul: st.slowHeatMul || 1,
+      calmAggroMul: st.calmAggroMul || 1,
     };
   }
 
@@ -155,11 +167,19 @@
     G.stageTargetTime = s.stageTargetTime || 0;
     G.stageBossSpawned = !!s.stageBossSpawned;
     G.stageMod = computeStageMod(G.mode, G.stageId);
-    G.sectorMotif = G.mode === 'endless' ? (s.sectorMotif || (CFG.VOL2_MOTIFS && CFG.VOL2_MOTIFS[0]?.id) || null) : null;
+    const stDef = G.stageId && CFG.stageDef ? CFG.stageDef(G.stageId) : null;
+    G.sectorMotif = G.mode === 'endless'
+      ? (s.sectorMotif || (CFG.VOL2_MOTIFS && CFG.VOL2_MOTIFS[0]?.id) || null)
+      : ((stDef && stDef.sectorMotif) || s.sectorMotif || null);
     G.sectorMotifTimer = s.sectorMotifTimer || 0;
     G.elemHeat = s.elemHeat || 0;
-    G.lastVerseForm = null;
-    G.bilingualCritCount = 0;
+    G.lastVerseForm = s.lastVerseForm || null;
+    G.bilingualCritCount = s.bilingualCritCount || 0;
+    G.vol2 = s.vol2 ? {
+      ...s.vol2,
+      gatheredIds: Array.isArray(s.vol2.gatheredIds) ? s.vol2.gatheredIds.slice() : [],
+      formsUsed: Array.isArray(s.vol2.formsUsed) ? s.vol2.formsUsed.slice() : [],
+    } : null;
     G.nodeIndex = s.nodeIndex || 0;
     G.nodeTime = s.nodeTime || 0;
     G.nodeKills = s.nodeKills || 0;
@@ -377,6 +397,102 @@
         UI.toast('---- AUTOPILOT ENGAGED ----', 'ok');
         break;
       }
+      case 'explore': {
+        const goal = node.exploreGoal || 3;
+        const kind = node.exploreKind || 'gather';
+        if (!isResume || !G.vol2 || G.vol2.nodeId !== node.id) {
+          G.vol2 = {
+            nodeId: node.id,
+            exploreKind: kind,
+            prog: 0,
+            goal,
+            gatheredIds: [],
+            formsUsed: [],
+            harmonyCd: 0,
+            sealsBroken: 0,
+            departureReady: false,
+          };
+        }
+        if (kind === 'gather') {
+          const gathered = G.vol2.gatheredIds || [];
+          const count = goal;
+          const labels = ['一', '二', '三', '四'];
+          for (let i = 0; i < count; i++) {
+            const ang = -Math.PI * 0.65 + (i / count) * Math.PI * 2;
+            const id = 'beacon_' + (i + 1);
+            const done = gathered.includes(id);
+            G.worldObjs.push({
+              kind: 'explore_beacon',
+              id,
+              x: bx + Math.cos(ang) * 215,
+              y: by + Math.sin(ang) * 215,
+              r: 24,
+              label: (st.sectorMotif === 'bilingual_beacon' ? '双语灯塔·' : '断简浮标·') + (labels[i] || (i + 1)),
+              elem: i % 2 === 0 ? 'astral' : 'frost',
+              color: i % 2 === 0 ? '#FFE07D' : '#7FE3F5',
+              scan: done ? 100 : 0,
+              done,
+            });
+          }
+        } else if (kind === 'verse_craft' || kind === 'harmony') {
+          G.worldObjs.push({
+            kind: 'explore_shrine',
+            x: bx + 190,
+            y: by - 45,
+            r: 26,
+            label: kind === 'harmony' ? '慢茶候火碑' : '古韵浑仪柱',
+            elem: kind === 'harmony' ? 'tide' : 'astral',
+            color: kind === 'harmony' ? '#66DFB8' : '#FFD678',
+            done: !!(G.vol2 && G.vol2.departureReady),
+          });
+        } else if (kind === 'duel_poise') {
+          if (G.vol2.departureReady) {
+            G.vol2.sealsBroken = goal;
+            G.vol2.prog = goal;
+          } else {
+            const ratio = Math.max(0.28, 1 - (G.vol2.sealsBroken || 0) / Math.max(1, goal));
+            const boss = Ent.spawnBoss(G, st.order, {
+              name: node.bossName || st.bossTitle,
+              hp: Math.round((node.bossHp || 480) * ((G.stageMod && G.stageMod.bossHpMul) || 1)),
+              isPoiseDuel: true,
+              poiseSeals: goal,
+            });
+            if (boss && isResume && ratio < 1) {
+              boss.hp = Math.round(boss.hpMax * ratio);
+              boss.poiseSealsLeft = Math.max(1, goal - (G.vol2.sealsBroken || 0));
+            }
+          }
+        }
+        if (G.vol2 && G.vol2.departureReady) {
+          G.worldObjs.push({
+            kind: 'departure_buoy',
+            x: bx + 175,
+            y: by - 30,
+            r: 32,
+            label: '停泊启航浮标',
+            elem: 'astral',
+            color: '#FFD678',
+            done: false,
+          });
+        }
+        if (!isResume && G.stageId === 'stage_7' && safeIdx === 0) {
+          G.dialogue = {
+            speaker: '舰载中枢 × 航志随笔',
+            title: '第二星卷《悬臂之外》启程闲谈',
+            lines: [
+              '【舰载中枢】：“当前航速降至巡航阈下。外部无敌对锁定信号——顺便一提，`bgm_vol2` 频段已并入主听音室。”',
+              '【主角 · 航志随笔】：“在封环里跑了六章，弦绷得太紧，差点忘了星海原来是可以慢慢逛的。你看前方那座歪掉的双语信标，上面刻的字……像是前人写了一半的游记。”',
+              '【舰载中枢】：“需要为您开启自律代舵（AUTOPILOT），让您专心调一调色板、再拆两句残诗吗？”',
+            ],
+            choices: [
+              { label: '开启 AUTOPILOT 代舵观景', enableAutopilot: true },
+              { label: '亲自掌舵漫步拾遗', enableAutopilot: false },
+            ],
+          };
+          G.openModal('dialogue');
+        }
+        break;
+      }
       default: break;
     }
 
@@ -483,6 +599,7 @@
         G.commBar = { text: `遗诏殿五行试炼：已激发 ${G.nodeReactions} / 6 次跨元素反应`, tone: 'info', timer: 5 };
       }
     }
+    if (G.onVol2Harmony && rx) G.onVol2Harmony('react', rx.id);
   };
 
   G.onWorldObjEvent = function (type, obj, extra) {
@@ -556,18 +673,97 @@
     } else if (type === 'landing_reached') {
       UI.toast('抵达零号出港礁！黄旗升起——Portae patent.', 'ok');
       G.gameOver(true);
+    } else if (type === 'explore_beacon_scanned') {
+      if (G.vol2 && obj && obj.id && !G.vol2.gatheredIds.includes(obj.id)) {
+        G.vol2.gatheredIds.push(obj.id);
+        G.vol2.prog = Math.min(G.vol2.goal, G.vol2.gatheredIds.length);
+        G.player.hp = Math.min(G.player.hpMax, G.player.hp + 6);
+        Ent.grantShield(G, 6);
+        Ent.floatText(G, obj.x, obj.y - 34, `拾遗校频 ${G.vol2.prog}/${G.vol2.goal}`, '#FFE07D');
+        UI.pushLog(`扫描「${obj.label}」完毕 (${G.vol2.prog}/${G.vol2.goal})`, 'ok');
+        G.save();
+        if (G.vol2.prog >= G.vol2.goal) unlockVol2Departure();
+        else UI.hud(G, true);
+      }
+    } else if (type === 'departure_buoy_reached') {
+      UI.toast('驶入停泊浮标 · 启航下一折', 'ok');
+      G.completeNode();
     }
   };
 
-  G.dismissDialogue = function () {
+  function unlockVol2Departure() {
+    if (!G.vol2 || G.vol2.departureReady) return;
+    G.vol2.departureReady = true;
+    const p = G.player;
+    const hasBuoy = (G.worldObjs || []).some(o => o.kind === 'departure_buoy');
+    if (!hasBuoy) {
+      G.worldObjs.push({
+        kind: 'departure_buoy',
+        x: p.x + 175,
+        y: p.y - 30,
+        r: 32,
+        label: '停泊启航浮标',
+        elem: 'astral',
+        color: '#FFD678',
+        done: false,
+      });
+    }
+    Audio.play('reward');
+    G.commBar = { text: '本折探索圆满！停泊浮标已亮起——可尽兴听曲赏景，随时驶入浮标或点右上按钮启航。', tone: 'ok', timer: 12 };
+    UI.toast('停泊浮标已点亮 · 随时启航', 'ok');
+    G.save();
+    UI.hud(G, true);
+  }
+
+  G.onVol2FormExec = function (formId, cache, switchedForm) {
+    if (!G.started || G.over || !G.curNode || G.curNode.type !== 'explore' || G.curNode.exploreKind !== 'verse_craft' || !G.vol2 || G.vol2.departureReady) return;
+    if (!Array.isArray(G.vol2.formsUsed)) G.vol2.formsUsed = [];
+    const before = G.vol2.prog || 0;
+    if (!G.vol2.formsUsed.includes(formId)) {
+      G.vol2.formsUsed.push(formId);
+      G.vol2.prog = Math.min(G.vol2.goal, before + 1);
+    } else if (switchedForm || (cache && (cache.readMode === 'mosaic' || cache.readMode === 'bi'))) {
+      G.vol2.prog = Math.min(G.vol2.goal, before + 1);
+    }
+    if (G.vol2.prog > before) {
+      Ent.floatText(G, G.player.x, G.player.y - 32, `体式和鸣 ${G.vol2.prog}/${G.vol2.goal}`, '#FFD678');
+      if (G.vol2.prog >= G.vol2.goal) unlockVol2Departure();
+      else UI.hud(G, true);
+    }
+  };
+
+  G.onVol2Harmony = function () {
+    if (!G.started || G.over || !G.curNode || G.curNode.type !== 'explore' || G.curNode.exploreKind !== 'harmony' || !G.vol2 || G.vol2.departureReady) return;
+    if ((G.vol2.harmonyCd || 0) > 0) return;
+    G.vol2.harmonyCd = 1.4;
+    G.vol2.prog = Math.min(G.vol2.goal, (G.vol2.prog || 0) + 1);
+    Ent.floatText(G, G.player.x, G.player.y - 32, `火候谐和 ${G.vol2.prog}/${G.vol2.goal}`, '#66DFB8');
+    if (G.vol2.prog >= G.vol2.goal) unlockVol2Departure();
+    else UI.hud(G, true);
+  };
+
+  G.dismissDialogue = function (choiceIdx) {
+    const ch = G.dialogue && Array.isArray(G.dialogue.choices) ? G.dialogue.choices[choiceIdx | 0] : null;
+    if (ch && ch.enableAutopilot) {
+      G.autopilot = { active: true, manualDisabled: false, mode: 'combat', phase: 'CRUISE' };
+      G.commBar = { text: '---- AUTOPILOT ENGAGED ---- 已交由 A16 代舵慢巡，请尽情调色赏景', tone: 'ok', timer: 6 };
+      UI.toast('AUTOPILOT 代舵观景已开启', 'ok');
+    }
     G.dialogue = null;
     if (G.modal === 'dialogue') G.closeModal();
   };
 
-  G.onBossDefeated = function () {
-    if (G.mode === 'campaign' && G.curNode && G.curNode.type === 'boss') {
-      G.completeNode();
+  G.onBossDefeated = function (e) {
+    if (G.mode === 'campaign' && G.curNode) {
+      if (G.curNode.type === 'boss') {
+        G.completeNode();
+      } else if (G.curNode.type === 'explore' && G.curNode.exploreKind === 'duel_poise' && G.vol2) {
+        G.vol2.sealsBroken = G.vol2.goal;
+        G.vol2.prog = G.vol2.goal;
+        unlockVol2Departure();
+      }
     }
+    void e;
   };
 
   /* ---------------- Android 16 Autopilot 接管逻辑 ---------------- */
@@ -636,7 +832,9 @@
     G.stageTargetTime = st ? st.duration : 0;
     G.stageBossSpawned = false;
     G.stageMod = computeStageMod(G.mode, G.stageId);
-    if (G.mode === 'endless' && CFG.VOL2_MOTIFS && CFG.VOL2_MOTIFS.length) {
+    if (G.mode === 'campaign' && st && st.sectorMotif) {
+      G.sectorMotif = st.sectorMotif;
+    } else if (G.mode === 'endless' && CFG.VOL2_MOTIFS && CFG.VOL2_MOTIFS.length) {
       const explicit = opt.sectorMotif && CFG.vol2Motif && CFG.vol2Motif(opt.sectorMotif);
       G.sectorMotif = explicit ? explicit.id : G.rng.pick(CFG.VOL2_MOTIFS).id;
     } else {
@@ -646,6 +844,7 @@
     G.elemHeat = 0;
     G.lastVerseForm = null;
     G.bilingualCritCount = 0;
+    G.vol2 = null;
 
     G.runStartBest = G.best || 0;
     G.time = 0; G.kills = 0; G.bossDown = 0; G.bossK = 0; G.bossAlive = 0; G.reactions = 0;
@@ -1526,6 +1725,13 @@
     } else if (n.type === 'epilogue_ch6') {
       if (G.nodeTime >= 11 && !G.over) {
         G.gameOver(true);
+      }
+    } else if (n.type === 'explore') {
+      if (G.vol2) {
+        if (G.vol2.harmonyCd > 0) G.vol2.harmonyCd = Math.max(0, G.vol2.harmonyCd - dt);
+        if (G.vol2.prog >= G.vol2.goal && !G.vol2.departureReady) {
+          unlockVol2Departure();
+        }
       }
     }
   }

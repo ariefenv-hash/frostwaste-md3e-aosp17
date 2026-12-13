@@ -139,7 +139,10 @@
     try {
       if (parsed.settings) set(KEY_THEME, JSON.stringify(parsed.settings));
       if (parsed.meta) {
-        const prevCleared = Object.keys(parsed.meta.stagesCleared || {}).length;
+        const vol1Ids = (FW.CFG && Array.isArray(FW.CFG.STAGES)
+          ? FW.CFG.STAGES.filter((s) => (s.vol || 1) === 1).map((s) => s.id)
+          : ['stage_1', 'stage_2', 'stage_3', 'stage_4', 'stage_5', 'stage_6']);
+        const prevCleared = vol1Ids.filter((id) => Boolean(parsed.meta.stagesCleared && parsed.meta.stagesCleared[id])).length;
         if ((!parsed.meta.v || parsed.meta.v < 2) && (parsed.meta.totalRuns > 0 || parsed.meta.bestScore > 0 || prevCleared >= 5)) {
           parsed.meta.endlessExempt = true;
           parsed.meta.bootSeen = true;

@@ -100,6 +100,20 @@ const EnemyGlyphSvg: React.FC<{ shape: string; color: string; size?: number }> =
           <circle cx="0" cy="0" r="3" fill={color} />
         </>
       )}
+      {shape === 'collector' && (
+        <>
+          <polygon points="0,-11 11,0 0,11 -11,0" fill={color} fillOpacity={0.14} stroke={color} strokeWidth="1.6" />
+          <circle cx="0" cy="0" r="4.2" fill={color} fillOpacity={0.45} stroke={color} strokeWidth="1.5" />
+        </>
+      )}
+      {shape === 'mirror' && (
+        <>
+          <polygon points="-10,-7 0,-11 10,-7 10,7 0,11 -10,7" fill={color} fillOpacity={0.16} stroke={color} strokeWidth="1.7" />
+          <line x1="-10" y1="0" x2="10" y2="0" stroke={color} strokeWidth="1.5" />
+          <circle cx="0" cy="-4.5" r="2" fill={color} />
+          <circle cx="0" cy="4.5" r="2" fill={color} />
+        </>
+      )}
     </svg>
   );
 };
@@ -539,11 +553,15 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section, embedde
                       {volStages.map((st: any) => {
                         const cleared = clearedMap[st.id];
                         const prevStage = CFG.STAGES.find((x: any) => x.order === st.order - 1);
-                        const unlocked = st.order === 1 || (prevStage && Boolean(clearedMap[prevStage.id]));
+                        const unlocked =
+                          st.order === 1 ||
+                          (st.id === 'stage_7' && Boolean(snapshot.endlessUnlocked || clearedMap['stage_6'])) ||
+                          (prevStage && Boolean(clearedMap[prevStage.id]));
                         const biome = CFG.BIOMES[st.biomeIndex] || CFG.BIOMES[0];
                         const clue = metaState?.pioneerClues?.[st.id];
                         const nodeCount = (st.nodes || []).length;
                         const preFrameCount = (st.prebuild?.frames || []).length;
+                        const motifTag = st.sectorMotif && CFG.vol2Motif ? CFG.vol2Motif(st.sectorMotif) : null;
 
                         return (
                           <AospCard
@@ -554,7 +572,8 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section, embedde
                             <div>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-mono-code text-[11px]" style={{ color: 'var(--md-sys-color-primary)' }}>
-                                  STAGE 0{st.order} · {biome.name} · {nodeCount} 航段
+                                  STAGE {String(st.order).padStart(2, '0')} · {biome.name} · {nodeCount} {st.vol === 2 ? '折' : '航段'}
+                                  {motifTag ? ` · ${motifTag.name}` : ''}
                                 </span>
                                 <span className="inline-flex items-center gap-0.5">
                                   {[1, 2, 3].map((idx) => (
@@ -720,7 +739,7 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section, embedde
                   { value: 'lore', label: '星墟编年' },
                   { value: 'elements', label: '五行元素与反应' },
                   { value: 'grammar', label: '分支·成语·五言诗' },
-                  { value: 'world', label: '星域风貌与十族图鉴' },
+                  { value: 'world', label: `星域风貌与群族图鉴 (${CFG.ENEMIES.length})` },
                   { value: 'puzzle', label: '秘钥解密' },
                 ]}
               />
@@ -1268,7 +1287,9 @@ export const HubModals: React.FC<HubModalsProps> = ({ snapshot, section, embedde
                 </AospCard>
 
                 <AospCard variant="filled" className="p-3.5">
-                  <div className="text-[14px] font-semibold mb-2">深空十族敌影矢量图鉴（A17 Easter Egg 几何体）</div>
+                  <div className="text-[14px] font-semibold mb-2">
+                    深空群族敌影矢量图鉴（{CFG.ENEMIES.length} 族 · A17 Easter Egg 几何体）
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {CFG.ENEMIES.map((en: any) => (
                       <div key={en.id} className="flex items-center gap-3 p-2.5" style={{ borderRadius: '10px', backgroundColor: 'var(--md-sys-color-surface-container-highest)' }}>

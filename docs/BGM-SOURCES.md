@@ -1,8 +1,10 @@
 # 星墟 · 轨道航志 —— 场景背景音轨清单（BGM Sources）
 
-> **来源与授权声明**：本仓 `public/audio/` 现已实装 4 轨完整 Ogg Vorbis（`.ogg`）可无缝循环背景音乐。音轨乐谱为本项目原创作曲，在 Linux 容器内通过从 **Debian Bookworm 官方仓库** 下载的预编译二进制包 **`fluidsynth` (`2.3.1-2`)** 与 MIT 协议音源包 **`fluidr3mono-gm-soundfont` (`2.315-7`)** 离线渲染为双轮回 WAV 并截取第二轮实现混响尾音无缝衔接，再由 `ffmpeg 4.4.2`（`libvorbis -q:a 4`，`44.1 kHz` 立体声，`loudnorm I=-16:TP=-1.5`）编码压缩；**未使用任何未授权第三方商业成品音频**。
+> **来源与授权声明**：本仓 `public/audio/` 现已实装 **6 轨**完整 Ogg Vorbis（`.ogg`）可无缝循环背景音乐（第 16 轮 4 轨基础场景 + **第 18 轮第二星卷慢旅 2 轨**）。音轨乐谱为本项目原创作曲，在 Linux 容器内通过从 **Debian Bookworm 官方仓库** 下载的预编译二进制包 **`fluidsynth` (`2.3.1-2`)** 与 MIT 协议音源包 **`fluidr3mono-gm-soundfont` (`2.315-7`)** 离线渲染为双轮回 WAV 并做循环交叉平滑与双遍线性 `loudnorm`（`I=-16:TP=-1.5`）实现零接缝跃变衔接，再由系统 `ffmpeg 4.4.2`（`libvorbis`，`44.1 kHz` 立体声）编码压缩；**未使用任何未授权第三方商业成品音频**。
 >
-> **推送状态更正（第 16 轮整合）**：本轮 4 轨已随 `main` / `gh-pages` 一并推送上线，包内「未推送」标注为当时状态；`PORTING-NOTES.md` 与 README 历史轮次正文保留原貌，仅在此声明当前状态。
+> **第 18 轮卷二配乐工艺说明**：卷二两轨（`bgm_vol2_astrolabe`、`bgm_vol2_quies`）由仓内无外部依赖渲染脚本 `scripts/render-vol2-bgm.py`（纯 Python 标准库生成多声道 SMF MIDI + FluidSynth 分轨输出 + ffmpeg 分轨均衡/延时处理 + 10ms 循环接缝交叉淡变 + 两遍线性 EBU R128 响度均衡）离线生成，且严格控制单轨 `<= 600 KB`，庞大 SF3 音色库不随仓入库。
+>
+> **推送状态更正（第 16 轮整合）**：第 16 轮 4 轨已随 `main` / `gh-pages` 一并推送上线，包内「未推送」标注为当时状态；`PORTING-NOTES.md` 与 README 历史轮次正文保留原貌，仅在此声明当前状态。
 
 ---
 
@@ -14,6 +16,8 @@
 | `bgm_assemble` | 织律幽思 · Textura Legis | 织律 / 星尘行商 | `public/audio/bgm_assemble.ogg` | 84 BPM · 16 小节 A Dorian 十三弦筝（Koto）、马林巴与拨弦织机脉冲 | 45.71s · ~722 KB | **已实装** |
 | `bgm_combat` | 星墟巡航 · Cursus Stellatus | 实时星域航行战斗 | `public/audio/bgm_combat.ogg` | 118 BPM · 24 小节 E Minor 合成贝斯、铜管齐奏与电子主旋律 | 48.81s · ~922 KB | **已实装** |
 | `bgm_settle` | 刻碑归港 · Stela Finis | 战局结算碑铭页 | `public/audio/bgm_settle.ogg` | 60 BPM · 12 小节 C Major / A Minor 管钟、圆号与慢板弦乐合唱 | 48.00s · ~670 KB | **已实装** |
+| `bgm_vol2_astrolabe` | 璇玑拾遗 · Astrolabium | 第二星卷第 07 / 08 / 11 章及对应母题无尽 | `public/audio/bgm_vol2_astrolabe.ogg` | 72 BPM · 12 小节 D Dorian 穿插五声 · 十三弦筝/竖笛/马林巴与 >2.5kHz 钢片琴镜像卡农 | 40.00s · ~582 KB | **已实装（第 18 轮）** |
+| `bgm_vol2_quies` | 止水重韵 · Quies et Echo | 第二星卷第 09 / 10 / 12 章及对应母题无尽 | `public/audio/bgm_vol2_quies.ogg` | 64 BPM · 12 小节 F Lydian 清商调 · 弱音大钢琴/管钟留白与双声道回声波纹 | 45.00s · ~556 KB | **已实装（第 18 轮）** |
 
 ---
 

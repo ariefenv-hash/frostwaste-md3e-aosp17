@@ -115,7 +115,7 @@ export const CampaignFlowMap: React.FC<CampaignFlowMapProps> = ({ snapshot }) =>
           >
             <g transform={`scale(${zoom})`}>
               {/* Vol I Chapter Row Labels */}
-              {CFG.STAGES.map((st: any, idx: number) => (
+              {CFG.STAGES.filter((st: any) => (st.vol || 1) === 1).map((st: any, idx: number) => (
                 <text
                   key={st.id}
                   x="16"
@@ -260,12 +260,18 @@ export const CampaignFlowMap: React.FC<CampaignFlowMapProps> = ({ snapshot }) =>
           <div className="flex items-center gap-2">
             {stageDef && (
               <AospButton
-                variant="filled"
+                variant={stageDef.vol === 2 && !endlessUnlocked ? 'outlined' : 'filled'}
                 size="sm"
-                icon={<Play size={14} />}
-                onClick={() => UI.start({ mode: 'campaign', stageId: stageDef.id })}
+                icon={stageDef.vol === 2 && !endlessUnlocked ? <Lock size={14} /> : <Play size={14} />}
+                onClick={() => {
+                  if (stageDef.vol === 2 && !endlessUnlocked) {
+                    UI.toast(`需先通第一星卷六章（${clearedCount}/6）方能开启第二星卷`);
+                    return;
+                  }
+                  UI.start({ mode: 'campaign', stageId: stageDef.id });
+                }}
               >
-                出航 {stageDef.title.split('·')[0]}
+                {stageDef.vol === 2 && !endlessUnlocked ? `暂锁 (${clearedCount}/6)` : `出航 ${stageDef.title.split('·')[0]}`}
               </AospButton>
             )}
             {motifDef && (

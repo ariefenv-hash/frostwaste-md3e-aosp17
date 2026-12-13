@@ -77,21 +77,26 @@
     opt = opt || {};
     const s = CFG.scale(game.time);
     const boss = !!opt.boss;
+    const calmMul = (!boss && game.stageMod && game.stageMod.calmAggroMul) ? game.stageMod.calmAggroMul : 1;
     const hp = boss ? opt.hp : Math.round(def.hp * s.hp);
     const e = {
       def, boss, name: boss ? opt.name : def.name,
       x, y, vx:0, vy:0, r: boss ? 34 : def.r,
       hp, hpMax: hp,
-      speed: (boss ? CFG.BOSS_SPEED : def.speed) * (boss ? Math.min(CFG.BALANCE.bossSpdCap, s.spd) : s.spd),
-      dmg: (boss ? CFG.BOSS_DMG : def.dmg) * s.dmg,
+      speed: (boss ? CFG.BOSS_SPEED : def.speed) * (boss ? (opt.isPoiseDuel ? 0.68 : Math.min(CFG.BALANCE.bossSpdCap, s.spd)) : s.spd * calmMul),
+      dmg: (boss ? CFG.BOSS_DMG : def.dmg) * s.dmg * (boss ? (opt.isPoiseDuel ? 0.72 : 1) : calmMul),
       shard: boss ? CFG.BALANCE.bossShard : def.shard,
       color: boss ? (CV().boss || '#F0B47A')
-        : visibleEnemyColor((CV().enemy && CV().enemy[Math.max(0, CFG.ENEMIES.indexOf(def))]) || def.color),
+        : visibleEnemyColor((CV().enemy && CV().enemy[Math.max(0, CFG.ENEMIES.indexOf(def)) % CV().enemy.length]) || def.color),
       shape: boss ? 'crown' : def.shape,
       family: boss ? 'core' : (def.family || 'drift'),
       glyph: boss ? 'crown' : (def.glyph || def.shape),
       motion: boss ? 'pulse' : (def.motion || 'spin'),
       label: boss ? '星核' : (def.label || def.name),
+      slowBehavior: def.slowBehavior || null,
+      isPoiseDuel: !!opt.isPoiseDuel,
+      poiseSealsMax: opt.poiseSeals || 3,
+      poiseSealsLeft: opt.poiseSeals || 3,
       born: game.time, phase: game.rng.next() * TAU,
       ranged: !!def.ranged, range: def.range || 0,
       shootCd: game.rng.range(CFG.BALANCE.archerInitCdMin, CFG.BALANCE.archerInitCdMax),
@@ -119,14 +124,16 @@
     const e = spawnEnemy(game, CFG.ENEMIES[0], p.x, p.y, {
       boss:true, hp: bossHp, name: bossName, bossK:k,
       adaptEnabled: overrideOpt.adaptEnabled,
+      isPoiseDuel: overrideOpt.isPoiseDuel,
+      poiseSeals: overrideOpt.poiseSeals,
     });
     game.bossAlive++;
     ring(game, p.x, p.y, { r0:10, r1:220, life:0.9, color:'#f0b47a', width:3 });
-    flash(game, 0.32); shake(game, 8);
+    flash(game, 0.32); shake(game, overrideOpt.isPoiseDuel ? 4 : 8);
     Audio.play('boss');
     Effects.emit(game, 'boss', { boss:e, k });
-    game.addLog('星核「' + e.name + '」自星环现身', 'boss');
-    game.toast('星核登场 · ' + e.name);
+    game.addLog((overrideOpt.isPoiseDuel ? '雅弈守望「' : '星核「') + e.name + '」现身', 'boss');
+    game.toast((overrideOpt.isPoiseDuel ? '雅弈对弈 · ' : '星核登场 · ') + e.name);
     return e;
   }
 
@@ -144,10 +151,10 @@
     return CFG.resolveElemPhase(game.elemHeat || 0, biomeIdx);
   }
 
-  function spawnResidue(game, x, y, elementId, baseDmg) {
+  function spawnResidue(game, x, y, elementId, baseDmg, opt) {
     const spec = CFG.RESIDUE_SPECS && CFG.RESIDUE_SPECS[elementId];
     if (!spec || !game.zones || game.zones.length >= 28) return;
-    const zLife = spec.life * (game.sectorMotif === 'echo_sector' ? 1.35 : 1);
+    const zLife = spec.life * (game.sectorMotif === 'echo_sector' ? 1.35 : 1) * (1 + ((opt && opt.zoneLifeBonus) || 0));
     game.zones.push({
       x, y,
       r: spec.r,
@@ -188,11 +195,15 @@
     if (!elem) return;
 
     const prevPhase = resolvePhase(game);
-    game.elemHeat = Math.min(100, (game.elemHeat || 0) + (opt.phaseBoost ? 9 : 6));
+    const heatMul = (game.stageMod && game.stageMod.slowHeatMul) ? game.stageMod.slowHeatMul : 1;
+    game.elemHeat = Math.min(100, (game.elemHeat || 0) + (opt.phaseBoost ? 9 : 6) * heatMul);
     const nextPhase = resolvePhase(game);
-    if (prevPhase && nextPhase && prevPhase.id !== nextPhase.id && FW.UI && FW.UI.pushInterlude) {
-      if (nextPhase.id === 'flowing') FW.UI.pushInterlude('phase_flow');
-      else if (nextPhase.id === 'blazing') FW.UI.pushInterlude('phase_blaze');
+    if (prevPhase && nextPhase && prevPhase.id !== nextPhase.id) {
+      if (FW.UI && FW.UI.pushInterlude) {
+        if (nextPhase.id === 'flowing') FW.UI.pushInterlude('phase_flow');
+        else if (nextPhase.id === 'blazing') FW.UI.pushInterlude('phase_blaze');
+      }
+      if (game.onVol2Harmony) game.onVol2Harmony('phase', nextPhase.id);
     }
 
     if (elementId === 'frost') {
@@ -242,7 +253,7 @@
       }
       ring(game, e.x, e.y, { r0: 6, r1: 86, life: 0.36, color: AP.annihilationColor || '#FFE8B8', width: 2.6 });
       floatText(game, e.x, e.y - e.r - 18, (AP.annihilationName || '湮灭') + '!', AP.annihilationColor || '#FFE8B8');
-      spawnResidue(game, e.x, e.y, elementId, Math.max(8, baseDmg));
+      spawnResidue(game, e.x, e.y, elementId, Math.max(8, baseDmg), opt);
       Effects.emit(game, 'react', { reaction: { id: 'annihilation', name: AP.annihilationName || '湮灭' }, enemy: e });
       damageEnemy(game, e, anDmg, { color: AP.annihilationColor || '#FFE8B8', armorBreak: true });
       return;
@@ -260,7 +271,7 @@
         e.adaptStreak = 0;
         floatText(game, e.x, e.y - e.r - 30, '破除适应膜!', '#FFD678');
       }
-      spawnResidue(game, e.x, e.y, elementId, Math.max(8, baseDmg));
+      spawnResidue(game, e.x, e.y, elementId, Math.max(8, baseDmg), opt);
       if (rx) {
         game.reactions = (game.reactions || 0) + 1;
         game.nodeReactions = (game.nodeReactions || 0) + 1;
@@ -445,6 +456,26 @@
     }
     e.hp -= finalDmg;
     e.hitFlash = 0.20;
+    if (e.def && e.def.id === 'collector' && !FW.reduced && Math.random() < 0.45) {
+      fx(game, e.x, e.y, { vx:(Math.random()-0.5)*70, vy:(Math.random()-0.5)*70, life:0.55, r:2.8, color:'#FFE07D' });
+    }
+    if (e.def && e.def.id === 'wraith' && game.sectorMotif === 'echo_sector' && (e.echoCd || 0) <= 0) {
+      e.echoCd = 2.4;
+      ring(game, e.x, e.y, { r0:8, r1:44, life:0.45, color:'#C9A7FF', width:1.6, soft:true });
+    }
+    if (e.isPoiseDuel && e.poiseSealsLeft > 0) {
+      const targetSeal = Math.max(0, Math.ceil(Math.max(0, e.hp) / Math.max(1, e.hpMax) * e.poiseSealsMax));
+      if (targetSeal < e.poiseSealsLeft) {
+        e.poiseSealsLeft = targetSeal;
+        const broken = e.poiseSealsMax - e.poiseSealsLeft;
+        ring(game, e.x, e.y, { r0:12, r1:96, life:0.45, color:'#FFD678', width:2.6 });
+        floatText(game, e.x, e.y - e.r - 28, '破印 ' + broken + '/' + e.poiseSealsMax, '#FFD678');
+        if (game.vol2 && game.vol2.exploreKind === 'duel_poise') {
+          game.vol2.sealsBroken = broken;
+          game.vol2.prog = Math.min(game.vol2.goal, broken);
+        }
+      }
+    }
     if (opt.shieldLeech > 0) grantShield(game, Math.min(8, finalDmg * opt.shieldLeech));
     fx(game, e.x, e.y, { vx:(Math.random()-0.5)*90, vy:(Math.random()-0.5)*90,
       life:0.3, r:2.2, color: opt.color || '#cdefff' });
@@ -461,7 +492,7 @@
     Audio.play('kill');
     ring(game, e.x, e.y, { r0:4, r1:e.boss ? 180 : 46, life:e.boss ? 0.7 : 0.35,
       color:e.boss ? '#f0b47a' : (e.color || '#8fd3e8'), width:e.boss ? 3 : 1.5 });
-    shake(game, e.boss ? 9 : 1.6);
+    shake(game, e.boss ? (e.isPoiseDuel ? 4 : 9) : 1.6);
     const B = CFG.BALANCE;
     game.drops.push({ x:e.x, y:e.y, kind:'crystal', value:e.shard, life:B.dropLife, t:0 });
     const partRate = B.dropPartBase + Math.min(B.dropPartBonusCap, game.time / B.dropPartBonusTime);
@@ -479,17 +510,17 @@
       game.bossDown++;
       game.bossAlive = Math.max(0, game.bossAlive - 1);
       game.crystals += CFG.BALANCE.bossCrystal;
-      game.addLog('击败星核「' + e.name + '」 +' + CFG.SCORE.boss + ' 分 / +' + CFG.BALANCE.bossCrystal + ' 星尘', 'boss');
-      game.toast('星核伏诛 · 遗物匣开启');
+      game.addLog((e.isPoiseDuel ? '完成雅弈「' : '击败星核「') + e.name + '」 +' + CFG.SCORE.boss + ' 分 / +' + CFG.BALANCE.bossCrystal + ' 星尘', 'boss');
+      if (!e.isPoiseDuel) game.toast('星核伏诛 · 遗物匣开启');
       if (game.onBossDefeated) game.onBossDefeated(e);
-      if (game.mode === 'endless' || (game.curNode && game.curNode.type !== 'boss')) {
+      if (!e.isPoiseDuel && (game.mode === 'endless' || (game.curNode && game.curNode.type !== 'boss'))) {
         game.offerReward('boss');
       }
     }
     game.rewardKills++;
     if (game.rewardKills >= CFG.REWARD_KILL_STEP) {
       game.rewardKills = 0;
-      if (!game.curNode || (game.curNode.type !== 'epilogue_ch6' && game.curNode.type !== 'tutorial')) {
+      if (!game.curNode || (game.curNode.type !== 'epilogue_ch6' && game.curNode.type !== 'tutorial' && !game.curNode.stayGate)) {
         game.offerReward('kills');
       }
     }
@@ -568,11 +599,14 @@
       const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
       if (d < 125) { ax += (dx / d) * (1.35 * (125 - d) / 125); ay += (dy / d) * (1.35 * (125 - d) / 125); }
     }
-    // Slight orbital cruise tangentially around nearest objective or origin
-    const obj = (game.worldObjs || []).find(o => !o.done && (o.kind === 'pillar' || o.kind === 'crystal_cluster' || o.kind === 'beacon_ch2' || o.kind === 'duallock'));
+    // Gentle orbital cruise tangentially around nearest objective or origin (never force-enter departure_buoy)
+    const obj = (game.worldObjs || []).find(o => !o.done && (o.kind === 'explore_beacon' || o.kind === 'pillar' || o.kind === 'crystal_cluster' || o.kind === 'beacon_ch2' || o.kind === 'duallock' || o.kind === 'explore_shrine'));
     if (obj) {
       const dx = obj.x - p.x, dy = obj.y - p.y, d = Math.hypot(dx, dy) || 1;
-      if (d > 140) { ax += (dx / d) * 0.75; ay += (dy / d) * 0.75; }
+      if (obj.kind === 'explore_beacon') {
+        if (d > 48) { ax += (dx / d) * 0.78; ay += (dy / d) * 0.78; }
+        else { ax += (-dy / d) * 0.28; ay += (dx / d) * 0.28; }
+      } else if (d > 140) { ax += (dx / d) * 0.75; ay += (dy / d) * 0.75; }
       else { ax += (-dy / d) * 0.55; ay += (dx / d) * 0.55; }
     } else if (game.drops && game.drops.length) {
       const dr = game.drops[0];
@@ -737,6 +771,18 @@
           o.done = true;
           Audio.play('reward');
           if (game.onWorldObjEvent) game.onWorldObjEvent('landing_reached', o);
+        } else if (o.kind === 'explore_beacon' && d < 84) {
+          o.scan = Math.min(100, (o.scan || 0) + dt * 62);
+          if (o.scan >= 100 && !o.done) {
+            o.done = true;
+            Audio.play('reward');
+            ring(game, o.x, o.y, { r0:10, r1:82, life:0.48, color:o.color || '#FFE07D', width:2.5 });
+            if (game.onWorldObjEvent) game.onWorldObjEvent('explore_beacon_scanned', o);
+          }
+        } else if (o.kind === 'departure_buoy' && d < 54 && !o.done) {
+          o.done = true;
+          Audio.play('reward');
+          if (game.onWorldObjEvent) game.onWorldObjEvent('departure_buoy_reached', o);
         }
       }
     }
@@ -870,7 +916,8 @@
       }
     }
 
-    game.elemHeat = Math.max(0, (game.elemHeat || 0) - dt * 5.5);
+    const coolMul = (stMod.slowHeatMul || 1);
+    game.elemHeat = Math.max(0, (game.elemHeat || 0) - dt * 5.5 * coolMul);
 
     /* ---- 敌人 AI ---- */
     for (const e of game.enemies) {
@@ -881,6 +928,7 @@
       e.fragileT = Math.max(0, (e.fragileT || 0) - dt);
       e.reactCd = Math.max(0, (e.reactCd || 0) - dt);
       e.inertT = Math.max(0, (e.inertT || 0) - dt);
+      e.echoCd = Math.max(0, (e.echoCd || 0) - dt);
       if (e.elemT > 0) { e.elemT -= dt; if (e.elemT <= 0) { e.elem = null; e.elemPol = null; } }
       if (e.burnT > 0) {
         e.burnT -= dt;
@@ -895,7 +943,17 @@
       const nx = dx / d, ny = dy / d;
       const sp = e.stunT > 0 ? 0 : e.speed * (e.slow > 0 ? 0.58 : 1);
       let wx = nx, wy = ny;
-      if (e.ranged) {
+      if (e.slowBehavior === 'wander') {
+        const wantD = 175;
+        const rad = d > wantD + 25 ? 0.55 : d < wantD - 25 ? -0.45 : 0;
+        wx = nx * rad - ny * 0.72;
+        wy = ny * rad + nx * 0.72;
+      } else if (e.slowBehavior === 'mirror') {
+        const wantD = 155;
+        const rad = d > wantD + 20 ? 0.60 : d < wantD - 20 ? -0.50 : 0;
+        wx = nx * rad + ny * 0.68;
+        wy = ny * rad - nx * 0.68;
+      } else if (e.ranged) {
         const D = e.def;
         const want = e.range * D.keepRatio;
         wx = d > want ? nx : -nx * 0.6;
@@ -1229,6 +1287,19 @@
         ctx.beginPath(); ctx.arc(0, 0, r * 0.14, 0, TAU); ctx.fill();
         break;
       }
+      case 'collector': {
+        poly(ctx, 0, 0, r * 0.52, 4, Math.PI / 4); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.20, 0, TAU); ctx.fill();
+        break;
+      }
+      case 'mirror': {
+        ctx.strokeRect(-r * 0.42, -r * 0.42, r * 0.84, r * 0.84);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.55, 0); ctx.lineTo(r * 0.55, 0);
+        ctx.moveTo(0, -r * 0.55); ctx.lineTo(0, r * 0.55);
+        ctx.stroke();
+        break;
+      }
       default: break;
     }
     void rot; void base;
@@ -1278,7 +1349,7 @@
     } else {
       const sides = {
         hex: 6, tri: 3, oct: 8, diamond: 4, mote: 6, comet: 5,
-        relay: 6, lancer: 3, wraith: 8,
+        relay: 6, lancer: 3, wraith: 8, collector: 6, mirror: 4,
       }[e.glyph] || 4;
       polyInto(main, 0, 0, r, sides, 0);
     }
@@ -1388,12 +1459,15 @@
       roundRectPath(ctx, x, y, Math.max(h, w * frac), h, h / 2); ctx.fill();
     }
     if (e.boss) {
+      const bossLabel = e.isPoiseDuel
+        ? `${e.name} · 印 ${e.poiseSealsMax - e.poiseSealsLeft}/${e.poiseSealsMax}`
+        : e.name;
       ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'center';
-      const tw = ctx.measureText(e.name).width + 14;
+      const tw = ctx.measureText(bossLabel).width + 14;
       ctx.fillStyle = A(cv.surfaceContainerHigh || '#2A2931', 0.92);
       roundRectPath(ctx, e.x - tw / 2, y - 19, tw, 15, 7); ctx.fill();
       ctx.fillStyle = cv.onSurface || '#E5E1E9';
-      ctx.fillText(e.name, e.x, y - 8);
+      ctx.fillText(bossLabel, e.x, y - 8);
     }
   }
 
@@ -1445,6 +1519,41 @@
         ctx.font = '600 10px system-ui, sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = col;
         ctx.fillText((el ? el.name : '') + '晶簇(碰触充能)', x, y + 24);
+        continue;
+      }
+
+      if (o.kind === 'explore_beacon') {
+        const prog = Math.min(1, (o.scan || 0) / 100);
+        ctx.save(); ctx.translate(x, y);
+        ctx.fillStyle = A(col, o.done ? 0.14 : 0.24);
+        ctx.strokeStyle = o.done ? '#8CE0A8' : col;
+        ctx.lineWidth = 2.0;
+        poly(ctx, 0, 0, o.r || 24, 8, o.pulse * 0.25); ctx.fill(); ctx.stroke();
+        if (!o.done && prog > 0.01) {
+          ctx.strokeStyle = '#FFD678'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, (o.r || 24) + 10, -Math.PI / 2, -Math.PI / 2 + TAU * prog); ctx.stroke();
+        }
+        ctx.restore();
+        ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = o.done ? '#8CE0A8' : col;
+        ctx.fillText(o.done ? `${o.label} ✓` : `${o.label} (${Math.round(o.scan || 0)}%)`, x, y - (o.r || 24) - 14);
+        continue;
+      }
+
+      if (o.kind === 'departure_buoy') {
+        ctx.save(); ctx.translate(x, y);
+        const rPulse = (o.r || 32) + 8 + Math.sin(o.pulse * 3) * 4;
+        ctx.fillStyle = A('#FFD678', 0.22);
+        ctx.strokeStyle = '#FFD678';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, 0, o.r || 32, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.arc(0, 0, rPulse, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+        ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#FFD678';
+        ctx.fillText('停泊启航浮标 · 靠泊前往下一折', x, y - (o.r || 32) - 14);
         continue;
       }
 

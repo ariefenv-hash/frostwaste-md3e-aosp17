@@ -213,3 +213,14 @@ Kotlin/Java 源码**（`LoadingIndicator.kt` / `LoadingIndicatorTokens.kt` v41.1
 - 验证：Playwright `scripts/verify-r17.cjs` **20 断言全绿**，含「未结算即写入最高分」「hidden/pagehide 强制落盘」「关闭页面后新会话直接进入无尽对局且航时延续」「最高分仍被记录」「仍可主动新开一局」。回归：主题引擎 14 项、两档视口、战斗 60fps 均全绿。
 
 **如实留口**：收敛后 JS bundle 908KB → 993KB（gzip 294KB → 322KB）、CSS 31.5KB → 55.6KB，是引入实验田三个组件与 Tailwind 扫描包内类名的代价；上一轮评估的拆包建议优先级相应更高。`AospSwitch` 的 `id`、`AospSlider` 的 `showValueBubble` / `disabled`、`AospLoadingIndicator` 的 `className` 在转发壳里做了等价映射或忽略，现有调用点未使用这些可选位。
+
+---
+
+## 第 18 轮 · 远端涟漪叠加修复同步 + 第二星卷《悬臂之外》六章与双轨配乐落地
+
+- **同步远端视觉修复（`e4657e9`）**：合入 `src/theme/ripple.js` 与 `src/theme/theme.js` 的 AOSP 多指涟漪叠加与按 `pointerId` 选择性释出修复（`MAX_RIPPLES = 10`、`MAX_SURFACES = 16`、`ONE, ONE_MINUS_SRC_ALPHA` 多会话叠加）。
+- **第二星卷《悬臂之外》实装（第 07～12 章 · 18 折探索航段 · 全部属 D 层二创设定）**：
+  - 按 `VOL2_MOTIFS` 六母题建章：`第 07 章 拾遗港 (fragmented_verse)` → `第 08 章 观星台 (bilingual_beacon)` → `第 09 章 回声谷 (echo_sector)` → `第 10 章 止水渊 (silent_zone)` → `第 11 章 璇玑海 (mirror_volume)` → `第 12 章 自由原 (anti_meter)`，每章三折推进（`gather` 拾遗校准 / `verse_craft` 体式共鸣 / `harmony` 火候调谐 / `duel_poise` 雅弈破印）。
+  - 新增「无倒计时四象限探索 + Stay-at-Will 停泊门」、`autopilot` 信标巡航扫读、12 首新体式旗舰律令（44 律 `isVerse` / 52 项 `EFFECTS`）、2 触发器（`wander` / `lingering`）、1 分支（`if_still_nurture`）、2 成语（`idiom_slow_stream` / `idiom_review_old`）、2 慢旅敌影（`拾光体` / `镜澜卫`，全库 12 族），并将 `G.vol2` / `lastVerseForm` / `bilingualCritCount` 纳入 `v:3` 自动存档与续玩链；`applyLegacyExemption` 仍严格限定于卷一 6 章。
+- **卷二双轨配乐离线渲染**：新增无依赖脚本 `scripts/render-vol2-bgm.py`，以 Debian Bookworm 预编译 `fluidsynth 2.3.1-2` + MIT `FluidR3Mono_GM.sf3` 离线渲染 `public/audio/bgm_vol2_astrolabe.ogg`（72 BPM · ~582 KB）与 `public/audio/bgm_vol2_quies.ogg`（64 BPM · ~556 KB），单轨严格 `<= 600 KB`；同步更新 `scripts/verify-integrity.mjs` 分卷下界门禁（严守 `src/drop-in/` 44 文件零改动）。**本轮已完成推送，由 `deploy-pages.yml` 自动构建并发布 `gh-pages`。**
+

@@ -104,6 +104,8 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
 
   /* ---------------- NODE TRANSIT MODAL (B+ VOYAGE REST) ---------------- */
   if (modal === 'node_clear' && nodeTransition) {
+    const curStageDef = game.stageId ? CFG.stageDef(game.stageId) : null;
+    const isVol2Transit = curStageDef?.vol === 2;
     return (
       <AospDialog
         open
@@ -111,12 +113,12 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
         closeOnScrim={false}
         showCloseButton={false}
         icon={<Compass size={18} />}
-        title={`航段肃清 · ${nodeTransition.prevLabel}`}
-        subtitle={`${nodeTransition.chapterTitle} · 章内全部航律框、扩容与词条全程继承`}
+        title={isVol2Transit ? `折间停泊 · ${nodeTransition.prevLabel}` : `航段肃清 · ${nodeTransition.prevLabel}`}
+        subtitle={`${nodeTransition.chapterTitle} · ${isVol2Transit ? '慢旅停泊随心 · 律框与体式全程继承' : '章内全部航律框、扩容与词条全程继承'}`}
       >
         <div className="flex flex-col gap-3.5 py-1">
           <AospCard variant="tonal" className="p-3.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
-            <span>过境整备补给已到账：</span>
+            <span>{isVol2Transit ? '停泊补给与修整已入账：' : '过境整备补给已到账：'}</span>
             <span className="font-mono-code font-semibold tabular-nums" style={{ color: 'var(--md-sys-color-tertiary)' }}>
               +{nodeTransition.bonusCrystals} 星尘 · +{nodeTransition.healAmt} 耐久 · +15 护盾
             </span>
@@ -124,11 +126,11 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
 
           <AospCard variant="filled" className="p-4 flex flex-col gap-1.5">
             <div className="font-mono-code text-[11px]" style={{ color: 'var(--md-sys-color-primary)' }}>
-              下一航段 ({nodeTransition.progress})
+              {isVol2Transit ? `下一折 (${nodeTransition.progress})` : `下一航段 (${nodeTransition.progress})`}
             </div>
             <div className="text-[16px] font-semibold">{nodeTransition.nextLabel}</div>
             <div className="text-[12px] leading-relaxed" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-              航段目标：{nodeTransition.nextObjective}
+              {isVol2Transit ? '游记意象' : '航段目标'}：{nodeTransition.nextObjective}
             </div>
           </AospCard>
 
@@ -139,7 +141,7 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
               icon={<Layers size={15} />}
               onClick={() => UI.openAssemble('assemble')}
             >
-              整备规则 / 补给站 (E)
+              {isVol2Transit ? '再赏片刻 · 整备规则 (E)' : '整备规则 / 补给站 (E)'}
             </AospButton>
             <AospButton
               variant="filled"
@@ -147,7 +149,7 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
               icon={<ArrowRight size={15} />}
               onClick={() => UI.nextNode?.()}
             >
-              启航下一航段
+              {isVol2Transit ? '启航下一折' : '启航下一航段'}
             </AospButton>
           </div>
         </div>
@@ -238,8 +240,9 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
     const score = CFG.score(game.time || 0, game.kills || 0, game.bossDown || 0);
     const stageDef = game.stageId ? CFG.stageDef(game.stageId) : null;
     const isCh6Win = Boolean(victory && stageDef?.id === 'stage_6');
+    const isVol2Win = Boolean(victory && stageDef?.id === 'stage_12');
     const steles = CFG.SETTLEMENT_STELES || {};
-    const steleKey = isCh6Win
+    const steleKey = (isCh6Win || isVol2Win)
       ? 'portae_patent'
       : newBest || victory
         ? 'iter_perpetuum'
@@ -337,7 +340,18 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
                 第一星卷《初航断句 · 封环之内》全章破关！
               </div>
               <div className="text-[12px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                静默封环已冲破——【无尽漂流】正式解锁，并可随时开启 A16 自动巡航；第二星卷《悬臂之外》前哨航标已标定！
+                静默封环已冲破——【无尽漂流】正式解锁，并可随时开启 A16 自动巡航；第二星卷《悬臂之外》六座慢旅星章现已同步解锁！
+              </div>
+            </AospCard>
+          )}
+
+          {isVol2Win && (
+            <AospCard variant="filled" className="w-full text-left p-3.5 mt-2.5" style={{ border: '1px solid var(--md-sys-color-primary)' }}>
+              <div className="text-[13px] font-semibold" style={{ color: 'var(--md-sys-color-primary)' }}>
+                第二星卷《悬臂之外》游历圆满！
+              </div>
+              <div className="text-[12px] mt-1" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                Ultra limen, novae stellae —— 十二体式诗律与六域风物已尽数收录断简档案，愿君星路常宽。
               </div>
             </AospCard>
           )}
@@ -386,9 +400,9 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
                 variant="filled"
                 size="lg"
                 icon={<ArrowRight size={16} />}
-                onClick={() => UI.start({ mode: 'endless' })}
+                onClick={() => UI.start({ mode: 'campaign', stageId: 'stage_7' })}
               >
-                驶入无尽漂流
+                启航第二星卷 · 拾遗港
               </AospButton>
             ) : (
               <AospButton
@@ -397,7 +411,7 @@ export const GameModals: React.FC<GameModalsProps> = ({ snapshot }) => {
                 icon={<RotateCcw size={16} />}
                 onClick={() => UI.start({ mode: game.mode || 'campaign', stageId: game.stageId || 'stage_1' })}
               >
-                再来一局
+                {stageDef?.vol === 2 ? '再游此章' : '再来一局'}
               </AospButton>
             )}
             <AospButton

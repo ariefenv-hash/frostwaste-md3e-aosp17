@@ -181,6 +181,8 @@
     let polMode = '';
     let phaseBoost = false;
     let inertBreaker = false;
+    let zoneLifeBonus = 0;
+    let reviewOld = false;
     const elems = [];
     const modDefs = [];
 
@@ -219,6 +221,8 @@
       if (md.polMode) polMode = md.polMode;
       if (md.phaseBoost) phaseBoost = true;
       if (md.inertBreaker) inertBreaker = true;
+      if (md.zoneLifeBonus) zoneLifeBonus += md.zoneLifeBonus;
+      if (md.reviewOld) reviewOld = true;
       if (md.element && !elems.includes(md.element)) elems.push(md.element);
     }
 
@@ -276,6 +280,12 @@
       const edits = Math.min(7, (FW.Game && FW.Game.editCount) || 0);
       const distinctElems = elems.length + (altDef && altDef.element && !elems.includes(altDef.element) ? 1 : 0);
       modPowerMul *= 1 + Math.min(0.65, distinctElems * improvScale + edits * 0.04);
+    }
+    if (reviewOld) {
+      const formsCnt = FW.Meta && FW.Meta.state && FW.Meta.state.formsDiscovered
+        ? Object.keys(FW.Meta.state.formsDiscovered).length
+        : 0;
+      modPowerMul *= 1 + Math.min(0.36, formsCnt * 0.03);
     }
 
     const amp = 1 + A.ampLinear * dc + A.ampLinear * de + A.ampCross * dc * de + modAmpBonus;
@@ -340,7 +350,7 @@
         speedBonus, radiusBonus, pierceBonus, extraShots, lowHpBoost,
         finisherMul, shieldLeech, healOnSeg, nearSpeedup, rampPerSeg, rangeDamageBonus,
         altMulBonus, reactAccel, improvScale,
-        polMode, phaseBoost, inertBreaker,
+        polMode, phaseBoost, inertBreaker, zoneLifeBonus, reviewOld,
       },
       used: usedSlots(frame),
       cap: frame.slotCap || defaultSlotCap(),
@@ -625,7 +635,7 @@
     }
     const inv = { parts: [], map: new Map() };
     const cap = defaultSlotCap();
-    const baseTier = stageOrder >= 5 ? 2 : 1;
+    const baseTier = stageOrder >= 11 ? 3 : stageOrder >= 5 ? 2 : 1;
     const preFrames = prebuildSpec.frames;
     const desiredCount = Math.max(
       preFrames.length,

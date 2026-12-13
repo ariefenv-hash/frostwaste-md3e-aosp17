@@ -75,9 +75,17 @@ assert.ok(CFG.CONDS.length >= 12, 'CFG.CONDS must have at least 12 entries');
 assert.ok(CFG.ITEMS.length >= 8, 'CFG.ITEMS must have at least 8 entries');
 assert.equal(Object.keys(CFG.ELEMENTS).length, 5, 'CFG.ELEMENTS must remain strictly 5 elements');
 assert.equal(CFG.REACTIONS.length, 10, 'CFG.REACTIONS must remain strictly 10 reactions');
-assert.equal(CFG.STAGES.length, 6, 'CFG.STAGES must remain strictly 6 Vol I chapters (Vol II uses dynamic motifs)');
-const totalNodes = CFG.STAGES.reduce((acc, s) => acc + (s.nodes ? s.nodes.length : 0), 0);
-assert.ok(totalNodes >= 25, 'Vol I total nodes must be at least 25');
+const vol1Stages = CFG.STAGES.filter((s) => (s.vol || 1) === 1);
+const vol2Stages = CFG.STAGES.filter((s) => s.vol === 2);
+assert.equal(vol1Stages.length, 6, 'CFG.STAGES Vol I must remain strictly 6 chapters');
+assert.equal(vol2Stages.length, 6, 'CFG.STAGES Vol II must define 6 slow-travel chapters');
+assert.ok(Array.isArray(CFG.VOLUMES) && CFG.VOLUMES[1] && !CFG.VOLUMES[1].comingSoon, 'CFG.VOLUMES[1] (Vol II) must be unlocked');
+assert.equal(CFG.VOLUMES[1].stageIds.length, 6, 'CFG.VOLUMES[1].stageIds must list 6 chapters');
+const totalVol1Nodes = vol1Stages.reduce((acc, s) => acc + (s.nodes ? s.nodes.length : 0), 0);
+const totalVol2Nodes = vol2Stages.reduce((acc, s) => acc + (s.nodes ? s.nodes.length : 0), 0);
+assert.ok(totalVol1Nodes >= 25, 'Vol I total nodes must be at least 25');
+assert.ok(totalVol2Nodes >= 18, 'Vol II total nodes must be at least 18');
+const totalNodes = totalVol1Nodes + totalVol2Nodes;
 
 assert.ok(CFG.VERSE_FORMS && Object.keys(CFG.VERSE_FORMS).length >= 15, 'CFG.VERSE_FORMS must have at least 15 poetic forms');
 for (const v of verseList) {
@@ -112,7 +120,7 @@ assert.ok(Array.isArray(CFG.NAV_MODEL) && CFG.NAV_MODEL.length >= 7, 'CFG.NAV_MO
 assert.ok(CFG.SPLIT_SCENES && CFG.SPLIT_SCENES.minWidthDp === 840, 'CFG.SPLIT_SCENES must configure >=840dp split grid');
 assert.ok(CFG.INTERLUDES && Object.keys(CFG.INTERLUDES).length >= 5, 'CFG.INTERLUDES must define 5 interlude groups');
 assert.ok(CFG.SETTLEMENT_STELES && Object.keys(CFG.SETTLEMENT_STELES).length >= 4, 'CFG.SETTLEMENT_STELES must define at least 4 steles');
-assert.ok(CFG.BGM_TRACKS && Object.keys(CFG.BGM_TRACKS).length >= 4, 'CFG.BGM_TRACKS must define at least 4 tracks');
+assert.ok(CFG.BGM_TRACKS && Object.keys(CFG.BGM_TRACKS).length >= 6, 'CFG.BGM_TRACKS must define at least 6 tracks (4 core + 2 Vol II)');
 
 const flowSummary = verifyFlowGraphs(CFG);
 console.log(`   Flow graphs verified -> combat:${flowSummary.combatTemplates}, campaign:${flowSummary.campaignGraphs}`);
@@ -204,11 +212,23 @@ for (const bgmFile of [
   'public/audio/bgm_assemble.ogg',
   'public/audio/bgm_combat.ogg',
   'public/audio/bgm_settle.ogg',
+  'public/audio/bgm_vol2_astrolabe.ogg',
+  'public/audio/bgm_vol2_quies.ogg',
 ]) {
-  assert.equal(exists(bgmFile), true, `Missing Round 16 BGM track: ${bgmFile}`);
-  const hdr = fs.readFileSync(rel(bgmFile)).subarray(0, 4).toString('ascii');
+  assert.equal(exists(bgmFile), true, `Missing BGM track: ${bgmFile}`);
+  const buf = fs.readFileSync(rel(bgmFile));
+  const hdr = buf.subarray(0, 4).toString('ascii');
   assert.equal(hdr, 'OggS', `Invalid Ogg header in ${bgmFile}`);
+  if (bgmFile.includes('bgm_vol2_')) {
+    assert.ok(buf.length <= 600 * 1024, `Vol II BGM track ${bgmFile} must stay <= 600KB (got ${buf.length})`);
+  }
 }
+assert.equal(exists('scripts/render-vol2-bgm.py'), true, 'Missing scripts/render-vol2-bgm.py');
+assert.match(read('README.md'), /第 18 轮/, 'README.md must summarize Round 18');
+assert.match(read('PORTING-NOTES.md'), /第 18 轮/, 'PORTING-NOTES.md must include 第 18 轮');
+assert.match(read('docs/设定汇总.md'), /第 18 轮现行状态指针/, '设定汇总 missing 第 18 轮 pointer');
+assert.match(read('docs/项目简介.md'), /第 18 轮现行状态指针/, '项目简介 missing 第 18 轮 pointer');
+assert.match(read('docs/BGM-SOURCES.md'), /bgm_vol2_astrolabe/, 'docs/BGM-SOURCES.md missing Vol II BGM docs');
 const html = read('index.html');
 assert.equal(/data:image\/svg\+xml/.test(html), false, 'index.html must not contain inline data:image/svg+xml icon');
 assert.match(html, /manifest\.webmanifest/, 'index.html must link manifest.webmanifest');

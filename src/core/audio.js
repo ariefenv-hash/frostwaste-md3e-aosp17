@@ -235,7 +235,13 @@
     } else if (state.modal === 'assemble' || state.modal === 'shop' || state.tab === 'assemble' || state.tab === 'shop') {
       nextId = 'bgm_assemble';
     } else if (state.started && !state.modal) {
-      nextId = 'bgm_combat';
+      if (state.stageId === 'stage_7' || state.stageId === 'stage_8' || state.stageId === 'stage_11') {
+        nextId = 'bgm_vol2_astrolabe';
+      } else if (state.stageId === 'stage_9' || state.stageId === 'stage_10' || state.stageId === 'stage_12') {
+        nextId = 'bgm_vol2_quies';
+      } else {
+        nextId = 'bgm_combat';
+      }
     }
     setBgmTrack(nextId);
   }

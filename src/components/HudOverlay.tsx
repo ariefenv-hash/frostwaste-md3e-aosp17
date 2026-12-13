@@ -229,6 +229,19 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({ snapshot }) => {
               </div>
             </div>
 
+            {isCampaign && hud.departureReady && (
+              <AospButton
+                variant="filled"
+                size="sm"
+                icon={<Compass size={14} />}
+                aria-label="停泊完毕，启航下一折"
+                title="探索校准已完成，可随时停泊赏景，或点击启航下一折"
+                onClick={() => UI?.departVol2Node?.()}
+              >
+                启航下一折
+              </AospButton>
+            )}
+
             <AospButton
               variant="tonal"
               size="sm"
@@ -257,10 +270,15 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({ snapshot }) => {
                 目标
               </span>
               <span>{hud.nodeObjective}</span>
+              {hud.vol2ExploreText && (
+                <span className="font-mono-code font-semibold tabular-nums" style={{ color: 'var(--md-sys-color-tertiary)' }}>
+                  ({hud.vol2ExploreText})
+                </span>
+              )}
             </div>
           )}
 
-          {hud.mode === 'endless' && hud.sectorMotif && (
+          {hud.sectorMotif && (
             <div
               className="pointer-events-auto px-2.5 py-1 text-[11px] flex items-center gap-1.5 whitespace-nowrap"
               title={hud.sectorMotif.desc}

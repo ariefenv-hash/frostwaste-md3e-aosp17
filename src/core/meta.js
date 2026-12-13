@@ -33,6 +33,8 @@
     { id:'lq_stage_1',   title:'突破碎岩前哨', desc:'在闯关模式通关第 1 星章', target:1,   stat:'stagesCount', reward:22 },
     { id:'lq_stage_6',   title:'撞破静默封环', desc:'通关第一星卷全六章并解锁无尽漂流', target:6, stat:'stagesCount', reward:50 },
     { id:'lq_puzzle_2',  title:'秘钥破译者',   desc:'在解密密室破解 2 座机关', target:2,   stat:'puzzlesCount', reward:26 },
+    { id:'lq_vol2_stage_1', title:'初涉悬臂之外', desc:'在第二星卷完成第 07 章《拾遗港》慢旅', target:1, stat:'vol2StagesCount', reward:24 },
+    { id:'lq_vol2_stage_6', title:'漫游自由长原', desc:'赏游通关第二星卷全六章（第 07–12 章）', target:6, stat:'vol2StagesCount', reward:56 },
   ];
 
   const RUN_BOUNTIES = [
@@ -52,7 +54,9 @@
     { id:'lore_4', title:'卷四 · 遗诏殿的四重诗碑与第 17 次大迁徙', unlockBy:'破解任意解密或通关第 1 星章解锁',
       body:'先驱主力舰队并未消亡——百年前殿后护航舰「烛龙七号」焚尽自己并焊死星门，将「星沉万籁绝，断句照幽明 / 冻湖不语雷先动，千顷寒波应律鸣 / 裂渊焚旧轨兮，岂无舟以继长明？ / 五行相生灭，长夜自此明」化作四重波频密钥，等待后世领航员重聚破关。' },
     { id:'lore_5', title:'卷五 · 零号出港礁与第二星卷前瞻', unlockBy:'通关第一星卷全六章解锁',
-      body:'Portae patent. —— 当「零号守门核」轰然碎裂，星门之外再无旧联邦的既定航标。孤舟于零号礁插下黄旗，正待启程驶向第二星卷《悬臂之外》。' },
+      body:'Portae patent. —— 当「零号守门核」轰然碎裂，星门之外再无旧联邦的既定航标。孤舟于零号礁插下黄旗，随即启程驶向第二星卷《悬臂之外》。' },
+    { id:'lore_6', title:'卷六 · 《悬臂之外》三折慢旅纪', unlockBy:'开启第二星卷慢旅后逐步显影',
+      body:'Ultra limen, novae stellae. —— 自拾遗港至自由原，孤舟不再受计时封环压迫。沿残卷星海拾贝、于双语观星台校频、闻重韵回廊合唱、品止水渊静默、对弈璇玑水镜，终在逆格律长原上挥毫成诗。' },
   ];
 
   function defaultState() {
@@ -84,15 +88,17 @@
   let state = defaultState();
 
   function applyLegacyExemption(parsed) {
-    // 兼容老存档/导入的旧版满进度或已出航多局的老存档：若无 v2 标记但已有历史战绩或已通 5 章，自动豁免无尽门禁并默认命名
-    const clearedLen = Object.keys(parsed.stagesCleared || {}).length;
+    // 兼容老存档/导入的旧版满进度或已出航多局的老存档：按第一星卷 6 章口径判定，不因第二星卷误触旧豁免
+    const vol1Ids = (CFG.STAGES || []).filter(s => (s.vol || 1) === 1).map(s => s.id);
+    const ids = vol1Ids.length ? vol1Ids : ['stage_1', 'stage_2', 'stage_3', 'stage_4', 'stage_5', 'stage_6'];
+    const clearedVol1Len = ids.filter(id => Boolean(parsed.stagesCleared && parsed.stagesCleared[id])).length;
     const isLegacyV1 = (!parsed.v || parsed.v < 2);
-    if (isLegacyV1 && ((parsed.totalRuns || 0) > 0 || (parsed.bestScore || 0) > 0 || clearedLen >= 5)) {
+    if (isLegacyV1 && ((parsed.totalRuns || 0) > 0 || (parsed.bestScore || 0) > 0 || clearedVol1Len >= 5)) {
       state.endlessExempt = true;
       state.bootSeen = true;
       if (!state.shipName) state.shipName = '孤舟·承志';
     }
-    if (clearedLen >= 6) {
+    if (clearedVol1Len >= 6) {
       state.autopilotUnlocked = true;
     }
   }
@@ -143,7 +149,8 @@
   }
 
   function statValue(key) {
-    if (key === 'stagesCount') return Object.keys(state.stagesCleared || {}).length;
+    if (key === 'stagesCount') return clearedVol1Count();
+    if (key === 'vol2StagesCount') return clearedVol2Count();
     if (key === 'puzzlesCount') return Object.keys(state.puzzlesSolved || {}).length;
     return Number(state[key] || 0);
   }
@@ -194,6 +201,11 @@
     return vol1Stages.filter(s => Boolean(state.stagesCleared && state.stagesCleared[s.id])).length;
   }
 
+  function clearedVol2Count() {
+    const vol2Stages = (CFG.STAGES || []).filter(s => s.vol === 2);
+    return vol2Stages.filter(s => Boolean(state.stagesCleared && state.stagesCleared[s.id])).length;
+  }
+
   function pickTopKey(mapObj) {
     if (!mapObj) return null;
     let bestK = null, bestV = 0;
@@ -224,12 +236,18 @@
 
   function getBrokenSlipArchive() {
     const stageFormHints = {
-      stage_1: { form:'wuyan', badge:'五言初试' },
-      stage_2: { form:'wuyan', badge:'五言补全' },
-      stage_3: { form:'qiyan', badge:'七言双句' },
-      stage_4: { form:'sao', badge:'楚辞问天' },
-      stage_5: { form:'wuyan', badge:'五行总纲' },
-      stage_6: { form:'polyglot', badge:'双语星门' },
+      stage_1:  { form:'wuyan', badge:'五言初试' },
+      stage_2:  { form:'wuyan', badge:'五言补全' },
+      stage_3:  { form:'qiyan', badge:'七言双句' },
+      stage_4:  { form:'sao', badge:'楚辞问天' },
+      stage_5:  { form:'wuyan', badge:'五行总纲' },
+      stage_6:  { form:'polyglot', badge:'双语星门' },
+      stage_7:  { form:'jiju', badge:'集句拾遗' },
+      stage_8:  { form:'polyglot', badge:'跨语星标' },
+      stage_9:  { form:'dingzhen', badge:'顶真回声' },
+      stage_10: { form:'gatha', badge:'止水偈铭' },
+      stage_11: { form:'huiwen', badge:'璇玑回文' },
+      stage_12: { form:'yuefu', badge:'乐府自由' },
     };
     return (CFG.STAGES || []).map((st) => {
       const clue = (state.pioneerClues && state.pioneerClues[st.id]) || null;
@@ -240,7 +258,7 @@
       const fullVerse = st.clueReward ? st.clueReward.verse : st.verse;
       const redacted = collected
         ? (clue ? clue.verse : fullVerse)
-        : '＿＿＿＿＿＿ · 尚未收束（通关「' + st.title + '」可译出）';
+        : '＿＿＿＿＿＿ · 尚未收束（出航「' + st.title + '」可译出）';
       return {
         stageId: st.id,
         order: st.order,
@@ -249,8 +267,8 @@
         verse: st.verse,
         form: hint.form,
         formLabel: (formDef && formDef.label) || hint.badge,
-        clueFreq: st.clueReward ? st.clueReward.freq : ('FREQ // 0' + st.order),
-        clueNote: collected && st.clueReward ? st.clueReward.note : '封环静滞干扰中，需亲赴该星章夺回信标波频。',
+        clueFreq: st.clueReward ? st.clueReward.freq : ('FREQ // ' + String(st.order).padStart(2, '0')),
+        clueNote: collected && st.clueReward ? st.clueReward.note : '星波静滞干扰中，需亲赴该星章收束信标波频。',
         displayVerse: redacted,
         collected,
       };
@@ -330,6 +348,7 @@
     setShipIdentity,
     isEndlessUnlocked,
     clearedVol1Count,
+    clearedVol2Count,
     computeDynamicTitle,
     getBrokenSlipArchive,
     recordRunEnd,

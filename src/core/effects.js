@@ -88,6 +88,21 @@
       game.nearAcc -= CFG.NEAR_TICK;
       if (nearCount > 0) emit(game, 'near', { nearCount });
     }
+    const moveSpdNow = Math.hypot(p.vx || 0, p.vy || 0);
+    if ((game.autopilot && game.autopilot.active) || (moveSpdNow <= p.speed * 1.15 && p.dashT <= 0)) {
+      game.wanderAcc = (game.wanderAcc || 0) + dt;
+      while (game.wanderAcc >= 0.90) {
+        game.wanderAcc -= 0.90;
+        emit(game, 'wander', {});
+      }
+    }
+    if (game.zones && game.zones.length > 0) {
+      game.lingerAcc = (game.lingerAcc || 0) + dt;
+      while (game.lingerAcc >= 0.85) {
+        game.lingerAcc -= 0.85;
+        emit(game, 'lingering', {});
+      }
+    }
 
     const stageMult = (game.stageMod && game.stageMod.chargeMul) ? game.stageMod.chargeMul : 1;
     const playerChargeMult = 1 + ((p && p.chargeBonus) || 0) + ((p && p.pct && p.pct.chargeRate) || 0);
@@ -139,7 +154,7 @@
 
     const radMul = 1 + (modState.radiusBonus || 0);
     const spdMul = 1 + (modState.speedBonus || 0);
-    const zoneLifeMul = game.sectorMotif === 'echo_sector' ? 1.35 : 1;
+    const zoneLifeMul = (game.sectorMotif === 'echo_sector' ? 1.35 : 1) * (1 + (modState.zoneLifeBonus || 0));
     const dmgOpt = {
       color: elemColor,
       element: elementId || E.element || null,
@@ -148,6 +163,7 @@
       polarity: modState.polarity || '+',
       phaseBoost: !!modState.phaseBoost,
       inertBreaker: !!modState.inertBreaker,
+      zoneLifeBonus: modState.zoneLifeBonus || 0,
       elemList,
     };
 
@@ -790,6 +806,249 @@
         }
         break;
       }
+      case 'verse_chuhuan_yao': {
+        const isEven = (segIdx || 1) % 2 === 0;
+        const shots = (E.shots || 4) + (modState.extraShots || 0);
+        const spread = isEven ? 0.16 : 0.11;
+        for (let i = 0; i < shots; i++) {
+          const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * spread;
+          fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
+            CFG.PLAYER.bulletSpeed * (E.speedMul || 1.25) * spdMul, rawPower * (E.per || 0.56),
+            {
+              pierce: (E.pierce || 2) + (modState.pierceBonus || 0),
+              r: 5, color: elemColor, rule: true, element: dmgOpt.element,
+              shieldLeech: dmgOpt.shieldLeech, originX: p.x, originY: p.y,
+            });
+        }
+        if (isEven) {
+          p.hasteAmt = Math.min(0.9, Math.max(p.hasteAmt || 0, 0.16));
+          p.hasteT = Math.max(p.hasteT || 0, 1.2);
+        }
+        break;
+      }
+      case 'verse_taixu_shejiang': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        const aimAng = Math.atan2(ay, ax);
+        const cx = p.x + Math.cos(aimAng) * 32, cy = p.y + Math.sin(aimAng) * 32;
+        Ent.ring(game, cx, cy, { r0:12, r1:R, life:0.42, color: elemColor, width:2.8 });
+        for (const e of game.enemies) {
+          if (e.dead) continue;
+          const dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx, dy) || 1;
+          if (d < R) {
+            e.knockX += (dx / d) * 95;
+            e.knockY += (dy / d) * 95;
+            Ent.damageEnemy(game, e, rawPower * 0.94, dmgOpt);
+          }
+        }
+        Ent.grantShield(game, E.shieldGain || 5);
+        if (game.zones && game.zones.length < 28) {
+          const zLife = 2.8 * zoneLifeMul;
+          game.zones.push({ x:cx, y:cy, r:Math.min(72, R * 0.48), life:zLife, max:zLife, tick:0, dmg:rawPower * 0.30, element:dmgOpt.element || 'tide', color:elemColor, pullStrength: 42 });
+        }
+        break;
+      }
+      case 'verse_xinghu_man': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        const upper = (segIdx || 1) % 2 === 1;
+        const stElem = upper ? (dmgOpt.element || 'frost') : 'ember';
+        const stCol = CFG.element(stElem)?.color || elemColor;
+        Ent.ring(game, p.x, p.y, { r0:10, r1:R, life:0.40, color: stCol, width:2.2 });
+        for (const e of game.enemies) {
+          if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+            if (upper) e.slow = Math.max(e.slow || 0, 2.5);
+            Ent.damageEnemy(game, e, rawPower * (upper ? 0.88 : 0.86), { ...dmgOpt, element: stElem, color: stCol });
+          }
+        }
+        if (!upper) {
+          Ent.grantShield(game, E.shieldGain || 6);
+          game.elemHeat = Math.min(100, (game.elemHeat || 0) + 5);
+        }
+        break;
+      }
+      case 'verse_sandie_tiaoxing': {
+        const beat = ((segIdx || 1) - 1) % 3;
+        if (beat === 0) {
+          const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+          Ent.ring(game, p.x, p.y, { r0:10, r1:R, life:0.34, color: elemColor, width:2 });
+          for (const e of game.enemies) {
+            if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+              e.slow = Math.max(e.slow || 0, 2.0);
+              Ent.damageEnemy(game, e, rawPower * 0.74, dmgOpt);
+            }
+          }
+        } else if (beat === 1) {
+          fireBullet(p.x, p.y, ax, ay, CFG.PLAYER.bulletSpeed * (E.speedMul || 1.30) * spdMul, rawPower * 1.04, {
+            pierce: (E.pierce || 3) + 2 + (modState.pierceBonus || 0),
+            r: 5.5, color: elemColor, rule: true, element: dmgOpt.element,
+            shieldLeech: dmgOpt.shieldLeech, originX: p.x, originY: p.y,
+          });
+        } else {
+          const R = Math.min(E.rCap * radMul * 1.12, (E.rBase + rawPower * E.rPer) * radMul * 1.12);
+          Ent.ring(game, p.x, p.y, { r0:12, r1:R, life:0.42, color: '#FFD678', width:2.8 });
+          for (const e of game.enemies) {
+            if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+              Ent.damageEnemy(game, e, rawPower * 1.40, { ...dmgOpt, forceCrit: true, armorBreak: true });
+            }
+          }
+        }
+        break;
+      }
+      case 'verse_wuqi_heliu': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        Ent.ring(game, p.x, p.y, { r0:14, r1:R, life:0.48, color: elemColor, width:2.8 });
+        for (const e of game.enemies) {
+          const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+          if (!e.dead && d < R) {
+            e.knockX += (dx / d) * 105;
+            e.knockY += (dy / d) * 105;
+            Ent.damageEnemy(game, e, rawPower * 0.92, dmgOpt);
+          }
+        }
+        Ent.grantShield(game, E.shieldGain || 5);
+        if (game.zones && game.zones.length < 28) {
+          const zLife = 3.0 * zoneLifeMul;
+          game.zones.push({ x:p.x + ax * 70, y:p.y + ay * 70, r:Math.min(76, R * 0.44), life:zLife, max:zLife, tick:0, dmg:rawPower * 0.34, element:dmgOpt.element || 'tide', color:elemColor, pullStrength: 46 });
+        }
+        break;
+      }
+      case 'verse_jingshui_fuguang': {
+        const spdNow = Math.hypot(p.vx || 0, p.vy || 0);
+        const forwardRead = spdNow > p.speed * 0.45 || p.dashT > 0;
+        if (forwardRead) {
+          const shots = (E.shots || 4) + (modState.extraShots || 0);
+          for (let i = 0; i < shots; i++) {
+            const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * 0.15;
+            fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
+              CFG.PLAYER.bulletSpeed * (E.speedMul || 1.22) * spdMul, rawPower * 0.58,
+              {
+                pierce: (E.pierce || 2) + (modState.pierceBonus || 0),
+                r: 5, color: elemColor, rule: true, element: dmgOpt.element,
+                shieldLeech: dmgOpt.shieldLeech, originX: p.x, originY: p.y,
+              });
+          }
+        } else {
+          const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+          Ent.ring(game, p.x, p.y, { r0:R, r1:20, life:0.44, color: elemColor, width:2.5 });
+          let cleared = 0;
+          if (game.ebullets && game.ebullets.length) {
+            for (const b of game.ebullets) {
+              if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < R * R && cleared < 8) { b.life = 0; cleared++; }
+            }
+          }
+          for (const e of game.enemies) {
+            if (e.dead) continue;
+            const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
+            if (d < R) {
+              e.x += (dx / d) * Math.min(d * 0.35, 32);
+              e.y += (dy / d) * Math.min(d * 0.35, 32);
+              e.slow = Math.max(e.slow || 0, 2.2);
+              Ent.damageEnemy(game, e, rawPower * 0.85, dmgOpt);
+            }
+          }
+          Ent.grantShield(game, E.shieldGain || 6);
+        }
+        break;
+      }
+      case 'verse_lianhuan_duxing': {
+        let cur = target, from = { x:p.x, y:p.y };
+        const hit = new Set();
+        const jumps = (E.jumps || 4) + (modState.extraShots ? 1 : 0);
+        for (let i = 0; i < jumps && cur; i++) {
+          hit.add(cur);
+          game.chains.push({ x1:from.x, y1:from.y, x2:cur.x, y2:cur.y, life:0.28, max:0.28, color: elemColor });
+          Ent.damageEnemy(game, cur, rawPower * Math.max(0.55, 1 - i * (E.falloff || 0.10)), dmgOpt);
+          from = { x:cur.x, y:cur.y };
+          let nxt = null, bd = ((E.jumpRange || 285) * radMul) ** 2;
+          for (const e of game.enemies) {
+            if (e.dead || hit.has(e)) continue;
+            const d2 = (e.x - from.x) ** 2 + (e.y - from.y) ** 2;
+            if (d2 < bd) { bd = d2; nxt = e; }
+          }
+          cur = nxt;
+        }
+        break;
+      }
+      case 'verse_jiushi_xinzhu': {
+        const shots = (E.shots || 3) + (modState.extraShots || 0);
+        for (let i = 0; i < shots; i++) {
+          const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * 0.17;
+          fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
+            CFG.PLAYER.bulletSpeed * (E.speedMul || 1.32) * spdMul, rawPower * (E.per || 0.65),
+            {
+              pierce: (E.pierce || 3) + (modState.pierceBonus || 0),
+              r: 5.5, color: elemColor, rule: true, element: dmgOpt.element,
+              shieldLeech: dmgOpt.shieldLeech, originX: p.x, originY: p.y,
+            });
+        }
+        break;
+      }
+      case 'verse_laoyin_yin': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        const head = (f && f.cache && f.cache.formInfo && f.cache.formInfo.shipHead) || '舟';
+        Ent.ring(game, p.x, p.y, { r0:10, r1:R, life:0.42, color: elemColor, width:2.5 });
+        if (!FW.reduced && (segIdx || 1) === 1) {
+          Ent.floatText(game, p.x, p.y - 28, head + '·印', elemColor);
+        }
+        for (const e of game.enemies) {
+          if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+            Ent.damageEnemy(game, e, rawPower * 0.94, dmgOpt);
+          }
+        }
+        if (game.zones && game.zones.length < 28) {
+          const zLife = 2.6 * zoneLifeMul;
+          game.zones.push({ x:p.x, y:p.y, r:Math.min(68, R * 0.45), life:zLife, max:zLife, tick:0, dmg:rawPower * 0.30, element:dmgOpt.element || 'ember', color:elemColor });
+        }
+        break;
+      }
+      case 'verse_zhishui_ming': {
+        const R = Math.min(E.rCap * radMul, (E.rBase + rawPower * E.rPer) * radMul);
+        Ent.grantShield(game, (E.shieldGain || 9) + rawPower * 0.22);
+        p.hp = Math.min(p.hpMax, p.hp + (E.healGain || 4));
+        p.dashCd = Math.max(0, p.dashCd - 0.25);
+        game.elemHeat = Math.min(100, (game.elemHeat || 0) + 4);
+        for (const fr of game.frames) {
+          if (fr !== f && fr.cache && fr.cache.ready && fr.cache.cond.kind === 'clock') {
+            fr.clock += 0.18;
+          }
+        }
+        for (const e of game.enemies) {
+          if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < R * R) {
+            e.slow = Math.max(e.slow || 0, 2.4);
+            Ent.damageEnemy(game, e, rawPower * 0.62, dmgOpt);
+          }
+        }
+        break;
+      }
+      case 'verse_ad_astra_lente': {
+        const shots = (E.shots || 3) + (modState.extraShots || 0);
+        for (let i = 0; i < shots; i++) {
+          const a = Math.atan2(ay, ax) + (i - (shots - 1) / 2) * 0.11;
+          fireBullet(p.x, p.y, Math.cos(a), Math.sin(a),
+            CFG.PLAYER.bulletSpeed * (E.speedMul || 1.36) * spdMul, rawPower * (E.per || 0.72),
+            {
+              pierce: (E.pierce || 4) + (modState.pierceBonus || 0),
+              r: 5.8, color: elemColor, rule: true, element: dmgOpt.element,
+              forceCrit: i === shots - 1, armorBreak: true,
+              shieldLeech: dmgOpt.shieldLeech, originX: p.x, originY: p.y,
+            });
+        }
+        break;
+      }
+      case 'verse_outarm_log': {
+        let best = target;
+        let bestScore = -1;
+        for (const e of game.enemies) {
+          if (e.dead) continue;
+          const sc = (e.boss ? 10000 : 0) + e.hpMax - Math.hypot(e.x - p.x, e.y - p.y) * 0.2;
+          if (sc > bestScore) { bestScore = sc; best = e; }
+        }
+        if (best) {
+          game.chains.push({ x1:p.x, y1:p.y, x2:best.x, y2:best.y, life:0.28, max:0.28, color: elemColor });
+          Ent.ring(game, best.x, best.y, { r0:6, r1:46 * radMul, life:0.28, color: elemColor, width:2 });
+          Ent.damageEnemy(game, best, rawPower * 1.22, { ...dmgOpt, armorBreak: true });
+        }
+        break;
+      }
       default: break;
     }
     void f;
@@ -833,7 +1092,6 @@
           } else {
             f._antiMeterFactor = 1;
           }
-          if (curFormId) game.lastVerseForm = curFormId;
         }
         P *= f._antiMeterFactor || 1;
       } else if (motifId === 'fragmented_verse') {
@@ -857,6 +1115,18 @@
           modLocal.bilingualCrit = true;
         }
       }
+    }
+    if ((segIdx || 1) === 1 && curFormId) {
+      const switchedForm = !!(game.lastVerseForm && game.lastVerseForm !== curFormId);
+      game.lastVerseForm = curFormId;
+      if (FW.Meta && FW.Meta.state) {
+        FW.Meta.state.formsDiscovered = FW.Meta.state.formsDiscovered || {};
+        FW.Meta.state.formsDiscovered[curFormId] = true;
+      }
+      if (game.onVol2FormExec) game.onVol2FormExec(curFormId, c, switchedForm);
+    }
+    if (c.readMode === 'silent' && isLast && game.onVol2Harmony) {
+      game.onVol2Harmony('gatha', curFormId);
     }
     if (isLast && M.finisherMul && M.finisherMul > 1) {
       P *= M.finisherMul;
@@ -946,6 +1216,18 @@
             P *= 1.25;
           }
           break;
+        case 'if_still_nurture': {
+          const spdNow = Math.hypot(p.vx || 0, p.vy || 0);
+          if (spdNow <= p.speed * 0.45 && p.dashT <= 0) {
+            Ent.grantShield(game, 6);
+            game.elemHeat = Math.min(100, (game.elemHeat || 0) + 5);
+            P *= 0.90;
+          } else {
+            P *= 1.30;
+            modLocal.rangeDamageBonus = (modLocal.rangeDamageBonus || 0) + 0.25;
+          }
+          break;
+        }
         default: break;
       }
     } else if (isLast && c.altEffect) {

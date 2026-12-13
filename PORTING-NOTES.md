@@ -537,3 +537,16 @@ A17 patch + 34px PlatLogo）。现改为：
 **彩蛋溯源**：`SettingsModal.tsx` 删除徽章展示卡内的加载指示器与「变形加载器」宣称文案，历代徽章与舷窗主视觉不变。
 
 **进行中存档**：`game.js` 的 `G.save()` 增加 `checkpointScore()`（幂等写 BEST_KEY 与 Meta.bestScore，`gameOver` 的星徽/场次结算不提前发放），快照加 `active / savedAt / score / best / runStartBest`；周期 5s→2s，补 `visibilitychange(hidden)` / `pagehide` / `beforeunload` 同步落盘；`G.init()` 对有效进行中存档自动 `resumeSave()`，损坏档清档回启航页。`G.newBest` 以 `runStartBest` 判定。验收见 `scripts/verify-r17.cjs`（20 断言）。
+
+---
+
+## 第 18 轮 · 同步远端涟漪修复与第二星卷《悬臂之外》扩充落地（2026-12-13）
+
+1. **同步远端 `e4657e9`（多涟漪叠加修复）**：`src/theme/ripple.js` 每元素每帧仅清屏一次并以 `ONE, ONE_MINUS_SRC_ALPHA` 混合多组活跃涟漪会话（`MAX_RIPPLES = 10` / `MAX_SURFACES = 16`）；`src/theme/theme.js` 向 `FW.Ripple.spawn` 透传 `e.pointerId`，实现按指针/键盘独立释放而不互相顶掉。
+2. **前置门禁分卷重构**：`scripts/verify-integrity.mjs` 将 `CFG.STAGES` 按 `(s.vol || 1)` 分组，锁死卷一严格 6 章 / ≥25 节点且卷二严格 6 章 / ≥18 节点（`VOLUMES[1]` 解锁），核验 `BGM_TRACKS >= 6`、两轨新 `.ogg`（`OggS` 头且 `<= 600 KB`）与 `scripts/render-vol2-bgm.py`；严守 `src/drop-in/` 44 文件 sha256 与 5 系 10 反应真源零漂移。
+3. **第二星卷《悬臂之外》数据与玩法闭环（全部 D 层二创设定）**：
+   - **6 章 18 折探索制**：`stage_7` 拾遗港（`fragmented_verse`）→ `stage_8` 观星台（`bilingual_beacon`）→ `stage_9` 回声谷（`echo_sector`）→ `stage_10` 止水渊（`silent_zone`）→ `stage_11` 璇玑海（`mirror_volume`）→ `stage_12` 自由原（`anti_meter`）；并将 `CAMPAIGN_FLOW_GRAPHS.vol1_main` 末端 6 枚 `m_*` 出口与 `stage_7..stage_12` 实联。
+   - **探索判定与 Stay-at-Will 停泊门**：`ui.js: computeNodeProg()`、`game.js: stepNodeLogic()` 与 `entities.js` 打通 `gather`（扫描信标 / `autopilot` 巡航读碑）、`verse_craft`（`lastVerseForm` / `bilingualCritCount` / 反应）、`harmony`（`elemHeat` 相变与微域驻留）、`duel_poise`（三阶护印雅弈）；满格点亮 `departure_buoy` 与 HUD「启航下一折」按钮，不强行跳关；`G.vol2` / `lastVerseForm` / `bilingualCritCount` 写入 `v:3` 存档与 `resumeSave()`。
+   - **体式卡池与敌影**：新增 12 首卷二体式诗律（含 `yuefu / sao / xiaoling / taoshu / fu / huiwen / dingzhen / jiju / cangtou / gatha / polyglot / log` 全实装分支）、2 触发器（`wander` / `lingering`）、1 分支（`if_still_nurture`）、2 成语（`idiom_slow_stream` / `idiom_review_old`）、2 敌影（`拾光体 collector` / `镜澜卫 mirror_guard`）、卷二断简索引与 2 条长契、`lore_6` 编年，并将 `applyLegacyExemption` 严格限定为卷一 6 章。
+4. **双轨配乐离线渲染与 UI 同步**：编写 `scripts/render-vol2-bgm.py`，借 Bookworm `fluidsynth 2.3.1-2` + MIT `FluidR3Mono_GM.sf3` 渲染并压制 `bgm_vol2_astrolabe.ogg`（582.4 KB）与 `bgm_vol2_quies.ogg`（556.1 KB）；更新 `ui.js: syncBgmScene()`、`audio.js: syncScene()` 与 `HudOverlay / GameModals / HubModals / CampaignFlowMap / NavShell / SettingsModal` / `docs/`。**本轮已完成推送，由 `deploy-pages.yml` 自动构建并发布 `gh-pages`。**
+
