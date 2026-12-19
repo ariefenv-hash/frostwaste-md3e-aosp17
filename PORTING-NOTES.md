@@ -1,6 +1,6 @@
 # 按 AOSP 17 原码补齐记录
 
-> **指代约定（第 14 轮更正）**：本文所称「本仓」= `frostwaste-md3e-aosp17`，常用简称「航志」，亦可称「星墟 A17」/「AOSP17 版」。第 13 轮把「航志」判给 `frostwaste-md3e` 有误——该旧仓已删除（404），历次扩充所称「航志」均指本仓。
+> **指代约定（第 14 轮更正 · 第 19 轮仓名同步）**：本文所称「本仓」= `ariefenv-hash/orbital-drift`（第 19 轮仓库更名：英文仓名 `orbital-drift`；原 `frostwaste-md3e-aosp17` 由 GitHub 重定向），常用简称「航志」，亦可称「星墟 A17」/「AOSP17 版」。第 13 轮把「航志」判给 `frostwaste-md3e` 有误——该旧仓已删除（404），历次扩充所称「航志」均指本仓。
 
 基准：`android-17.0.0_r1`（tag `94b4c163`）。真源仓：`ariefenv-hash/md3e-aosp-sources`
 （`A17_SOURCES.tsv` / `aosp17/`，103 文件逐文件 sha256）。
